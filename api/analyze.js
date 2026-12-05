@@ -31,6 +31,8 @@ async function fetchTree(owner, repo, token) {
       `https://api.github.com/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`,
       { headers }
     );
+    // 403/429 con el cupo agotado = límite de peticiones anónimas, no un repo privado.
+    if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") throw new Error("RATE_LIMITED");
     if (r.status === 401 || r.status === 403) throw new Error("AUTH_REQUIRED");
     if (r.status === 404) continue;
     if (!r.ok) throw new Error(`GitHub API error: ${r.status}`);
@@ -45,10 +47,22 @@ async function fetchFileContents(owner, repo, files, token) {
   const maxTotalBytes = 2_000_000;
   const maxFileBytes = 120_000;
 
-  const toFetch = files.filter((f) => {
-    if (!FETCH_EXTS.test(f)) return false;
-    return !f.split("/").some((p) => SKIP_DIRS.has(p));
-  });
+  // Primero lo que alimenta la detección (README → reglas IA → manifiestos → barrels → estilos),
+  // después el resto, con un tope de archivos para no agotar el tiempo de la función.
+  const priority = (f) => {
+    const base = f.split("/").pop().toLowerCase();
+    if (/^readme\.mdx?$/.test(base) && !f.includes("/")) return 0;
+    if (/^(agents?|claude|gemini|codex|conventions|ai_rules)\.md$|^\.(cursorrules|windsurfrules|clinerules)$|copilot-instructions\.md$/.test(base)) return 1;
+    if (/^(package\.json|pnpm-workspace\.yaml|lerna\.json|nx\.json|turbo\.json|tsconfig(\.base)?\.json|jsconfig\.json)$/.test(base)) return 2;
+    if (/^index\.[tj]sx?$/.test(base)) return 3;
+    if (/\.(css|scss|sass)$|tokens?/.test(base)) return 4;
+    if (/\.mdx?$/.test(base)) return 6;
+    return 5;
+  };
+  const toFetch = files
+    .filter((f) => FETCH_EXTS.test(f) && !f.split("/").some((p) => SKIP_DIRS.has(p)))
+    .sort((a, b) => priority(a) - priority(b) || a.split("/").length - b.split("/").length)
+    .slice(0, 1500);
 
   const headers = { "User-Agent": "dsmap-analyzer/1.0" };
   if (token) headers.Authorization = `Bearer ${token}`;

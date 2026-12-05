@@ -5,25 +5,28 @@
 Este repositorio contiene **Code Repo** (anteriormente *Design System Map*), una aplicación React interactiva que genera mapas visuales detallados de las capas, recursos y conexiones de sistemas de diseño o repositorios de código. Su propósito es explicar el código en lenguaje de diseño para que cualquier perfil (como diseñadores de producto) entienda cómo está construido el software.
 
 ### Estructura de archivos locales:
-- `src/App.jsx`: Composición principal, filtros, menús de importación y estado de la aplicación.
-- `src/map-data.js`: Nodos iniciales, capas predeterminadas y conexiones estáticas del mapa base.
-- `src/map.css`: Estilos globales de la interfaz y variables tipográficas.
-- `src/ChatWidget.jsx`: Widget de chat interactivo para realizar consultas directas sobre el repositorio mapeado.
-- `src/LaneNode.jsx`: Representación gráfica de las capas contenedoras en el lienzo.
-- `src/ChipNode.jsx`: Tarjetas de recursos visuales y archivos.
-- `src/LabeledEdge.jsx`: Conexiones con etiquetas descriptivas del flujo de datos/importaciones.
-- `src/file-descriptions.js`: Generador bilingüe de descripciones dinámicas para ficheros y directorios (con soporte especial para leer el título y el cuerpo de archivos `.md`).
-- `src/layout.js`: Motor de organización visual en cuadrícula de 4 columnas.
+- `src/App.jsx`: Composición principal (cabecera, paneles redimensionables, guía, tour, diálogo de token).
+- `src/index.css`: Tailwind v4 + tema shadcn mapeado a los tokens del proyecto (`--primary`, `--secondary-*`, `--meta-label-*`, ayudas de lectura).
+- `src/components/ui/`: Componentes shadcn/ui (generados con la CLI de shadcn; estilo "new-york", JSX).
+- `src/features/`: Una carpeta por zona de la interfaz: `header/`, `tree/`, `canvas/` (React Flow: `MapCanvas.jsx`, `nodes.jsx` con LaneNode/ChipNode/LabeledEdge, `layout.js`), `inspector/`, `guide/` (Project Guide), `onboarding/`, `token/`, `footer/`.
+- `src/state/map-store.jsx`: Estado compartido de selección y categoría; mantiene sincronizados árbol, lienzo, inspector y guía.
+- `src/lib/i18n.jsx`: Objeto `STRINGS` (es/en), `useI18n()` y el helper `tr(es, en)`.
+- `src/lib/categories.js`: Fuente única de las categorías de métricas (Componentes, Tokens, Documentación, Assets); los conteos de la guía salen de aquí y coinciden con las tarjetas del lienzo.
+- `src/lib/design-summary.js`: Sección Información de la guía (librerías, documentación oficial, Storybook, monorepo).
+- `src/lib/map-data.js`, `src/lib/file-descriptions.js`, `src/lib/explanations.js`: Textos y descripciones bilingües (incluye lectura de título y primer párrafo de `.md`).
+- `src/lib/demo-map.js`: Mapa de ejemplo mostrado antes de analizar un repositorio.
+- `src/hooks/`: `useLocalStorage` y `useRepoAnalysis` (llamada a `/api/analyze`, token, búsquedas recientes).
 - `server/`: Código backend en NodeJS encargado de clonar repositorios externos y ejecutar el mapeo estático de archivos.
 
 ---
 
 ## Tech stack
 
-- **Frontend Core:** React 18, Vite 6, JavaScript ESM.
+- **Frontend Core:** React 19, Vite 6, JavaScript ESM.
+- **UI:** Tailwind CSS v4 (`@tailwindcss/vite`) y shadcn/ui (Radix UI, cmdk, lucide-react, react-resizable-panels). Usa siempre los componentes de `src/components/ui/` y las variables del tema antes de crear estilos nuevos.
 - **Visualización de diagramas:** `@xyflow/react` (React Flow v12).
 - **Tipografías:** `Inter` (interfaz estándar) y `@fontsource/opendyslexic` (para el lector inclusivo).
-- **Backend Analyzer:** Node.js, `es-module-lexer` y utilidades nativas de análisis estático.
+- **Backend Analyzer:** Node.js, `es-module-lexer` y utilidades nativas de análisis estático. `server/analyze.mjs` y `api/analyze.js` comparten `runAnalysis()`. Los monorepos se detectan en este orden: lockfile → gestor de paquetes; `pnpm-workspace.yaml` / `workspaces` de `package.json` / `lerna.json` → paquetes; `nx.json` / `turbo.json` → orquestadores. El paquete del design system se elige por nombre y número de archivos de UI, y su barrel file manda en el inventario de componentes.
 - **Entorno de ejecución:** 
   - Cliente Vite: `http://localhost:4311/`
   - Servidor de análisis API: `http://localhost:4314/`
@@ -126,7 +129,7 @@ Para mantener la consistencia estética y visual del proyecto, sigue estas espec
 ## Guía de voz y tono
 
 - **Concisión:** Las respuestas del chat de asistencia y los widgets deben ser sumamente breves y directas al grano, evitando explicaciones redundantes o repetición de datos.
-- **Bilingüismo:** La aplicación es estrictamente bilingüe (Español / Inglés). Al añadir cualquier cadena de texto visible en UI, recuerda registrar tanto su traducción en `es` como en `en` dentro del objeto `STRINGS` de `App.jsx`.
+- **Bilingüismo:** La aplicación es estrictamente bilingüe (Español / Inglés). Al añadir cualquier cadena de texto visible en UI, recuerda registrar tanto su traducción en `es` como en `en` dentro del objeto `STRINGS` de `src/lib/i18n.jsx` (o usando `tr(es, en)` de `useI18n()`).
 
 ---
 
@@ -215,7 +218,7 @@ Cada parte del Design System que aparece como card de métrica en la guía del p
 
 1. Crear `contracts/detect-{nombre}.md` siguiendo la estructura: definición, señales de archivo, señales de contenido, tags de nodo, clasificación y confianza.
 2. Actualizar esta tabla en AGENTS.md.
-3. Actualizar los Sets de detección en `src/ProjectGuide.jsx` (función `design` useMemo).
+3. Actualizar `src/lib/categories.js` (y `src/lib/design-summary.js` si afecta a la sección Información).
 4. Añadir la regla correspondiente en este archivo.
 
 ---

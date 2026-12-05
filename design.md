@@ -20,11 +20,11 @@ Las etiquetas que nombran una capa, sección o tipo de contenido forman una sola
 - `RELATED TO`
 - `PROJECT GUIDE`
 
-Todas deben usar el estándar centralizado en `src/map.css`:
+Todas deben usar el estándar centralizado en `src/index.css` (utilidad Tailwind `meta-label`):
 
 | Propiedad | Valor |
 | --- | --- |
-| Tamaño | `8px` |
+| Tamaño | `10px` |
 | Peso | `800` |
 | Interletrado | `1px` |
 | Altura de línea | `1.25` |

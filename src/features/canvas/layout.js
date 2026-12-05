@@ -1,4 +1,4 @@
-import { subFor } from "./map-data.js";
+import { subFor } from "@/lib/map-data.js";
 
 const LANE_TOP_PAD = 36;
 const LANE_GAP = 54;

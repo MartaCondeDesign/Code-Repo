@@ -12,7 +12,7 @@ Code Repo maps any public GitHub repository as a visual diagram. It translates t
 - **File tree** — explore the full file hierarchy with search and folder navigation
 - **Inspector panel** — select any node to read plain-language explanations of what it is and what it does
 - **Alternate explanations** — request up to 3 alternative ways to understand each part
-- **Project Guide** — floating assistant with an overview of design-system metrics (components, tokens, stories, patterns, layouts)
+- **Project Guide** — floating assistant with design-system metrics (components, tokens, documentation, assets); clicking a metric highlights it on the map and in the tree
 - **Accessibility** — dyslexia-friendly font, high contrast, warm background, and reading focus mode
 - **Spanish / English** — switch languages at any time
 
@@ -46,25 +46,32 @@ The Vite dev server proxies `/api` calls to `http://localhost:4314`.
 npm run build
 ```
 
-Output goes to `dist/`. The frontend is a static Vite + React app. The `server/` directory contains a lightweight Node.js API that clones and analyzes any public GitHub repository.
+Output goes to `dist/`. The frontend is a static Vite + React 19 app built with Tailwind CSS v4 and shadcn/ui. The `server/` directory contains a lightweight Node.js API that clones and analyzes any public GitHub repository.
 
 ## Project structure
 
 ```
 src/
-  App.jsx          Main layout, resize logic, language switch
-  ProjectGuide.jsx Floating guide popup with design metrics
-  ChipNode.jsx     Node card in the visual map
-  LaneNode.jsx     Layer container in the visual map
-  LabeledEdge.jsx  Connection label between nodes
-  RepoTree.jsx     File tree panel
-  ChatWidget.jsx   In-app assistant chat
-  map.css          All styles and design tokens
-  map-data.js      Text helpers (what/does/sub per language)
-  layout.js        Auto-layout engine for the visual map
+  App.jsx                 Shell: header, resizable panels, guide, tour, token dialog
+  index.css               Tailwind v4 + shadcn theme mapped to the design tokens
+  components/ui/          shadcn/ui components (button, dialog, popover, tabs...)
+  features/
+    header/               Repository search, reading options, language toggle
+    tree/                 File tree with search and type filters
+    canvas/               React Flow map (lanes, chips, labelled edges, layout)
+    inspector/            Right panel: what it is, what it does, preview, code
+    guide/                Project Guide (metrics, information, section reading)
+    onboarding/           Guided tour
+    token/                Personal access token dialog
+    footer/               Footer and credits
+  state/map-store.jsx     Shared selection and category state (tree, canvas, inspector, guide)
+  lib/                    i18n, categories, design summary, constants, demo map, text helpers
+  hooks/                  useLocalStorage, useRepoAnalysis
 server/
-  index.mjs        HTTP API server (POST /api/analyze)
-  analyze.mjs      Repository analysis and map generation
+  index.mjs               HTTP API server (POST /api/analyze)
+  analyze.mjs             Repository analysis and map generation (monorepo aware)
+api/analyze.js            Serverless version of the analyzer (GitHub API)
+contracts/                Detection contracts for each design-system part
 ```
 
 ## Design decisions
