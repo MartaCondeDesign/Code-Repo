@@ -74,9 +74,12 @@ api/analyze.js            Serverless version of the analyzer (GitHub API)
 contracts/                Detection contracts for each design-system part
 ```
 
-## Design decisions
+## Documentation
 
-See [`design.md`](design.md) for the visual system rules: typography, meta labels, button styles, resize handles, and responsive behavior.
+- [`docs/como-funciona.md`](docs/como-funciona.md): how Code Repo reads a repository, classifies it into blocks and decides what to show (Spanish).
+- [`docs/adr/`](docs/adr/README.md): architecture decision records.
+- [`design.md`](design.md): visual rules (typography, buttons, canvas, loading screen, tooltips, inspector).
+- [`contracts/`](contracts/): detection contracts for each design-system part.
 
 ## License
 

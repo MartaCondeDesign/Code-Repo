@@ -545,3 +545,14 @@ Before marking a file as Token Source, ask:
 > Does this file DIRECTLY DEFINE the name and value or reference of a design decision?
 
 If the answer is no, it is not a Token Source.
+
+---
+
+# Reglas de producto (Code Repo)
+
+Regla que vivía en AGENTS.md (antes 38):
+
+- **Hojas de estilo globales = tokens.** `styles.css`, `style.css`, `styles.scss`, `style.scss`, `styles.less`, `global.css`, `globals.css`, `base.css`, `tokens.css`, `variables.css`, `theme.css` y similares se detectan siempre como archivos de tokens/estilos (`isTokenFile` en `server/analyze.mjs`), aparecen en el carril `tokens` del canvas y cuentan en la card "Tokens".
+- **Custom properties en `:root`.** Un CSS (no `.module.css`) que define 5 o más variables en `:root`, `[data-theme]` o `.theme-*` también es fuente de tokens.
+- **Archivos de tokens estructurados.** `*.tokens.json`, archivos dentro de carpetas `tokens/` y nombres como `colors`, `typography`, `spacing`, `palette`, `semantic`, `primitives` se detectan como tokens; `tailwind.config.*` también.
+- **No son tokens:** archivos en `node_modules`, `dist`, `build`, tests, fixtures, ejemplos o demos; `package.json`, `tsconfig`; archivos en PascalCase fuera de `tokens/` (son componentes).

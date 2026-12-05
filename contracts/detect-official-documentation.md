@@ -214,3 +214,13 @@ Official URL: NOT FOUND
 ```
 
 **Do not infer the documentation URL from the text encoded inside the badge URL.**
+
+---
+
+# Reglas de producto (Code Repo)
+
+Reglas que vivían en AGENTS.md (antes 27, 32 y 41):
+
+1. **Orden de búsqueda.** (1) `homepage` o `documentation` del `package.json` raíz y de los paquetes del workspace (`packages/*/package.json`); (2) enlaces y badges de `README.md` y `docs/*.md`; (3) dominios corporativos (`*.atmeta.com`, `primer.style`, `zeroheight.com`, `supernova.io`, `*.design`, `*.style`, rutas `/docs/`).
+2. **Cómo se muestra.** Una sola entrada en la sección Información de la guía: `Documentación: Ver documentación`, con el enlace activo.
+3. **Fuentes prohibidas.** Nunca son documentación oficial: registros de paquetes (`npmjs.com`, `npmjs.org`, `yarnpkg.com`, `pypi.org`, `crates.io`, `rubygems.org` y similares) ni dominios excluidos (`fast.design`).
