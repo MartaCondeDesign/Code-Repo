@@ -7,8 +7,8 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: ["micro", "caption", "card-title"],
-      spacing: ["divider", "section", "block"],
+      text: ["micro", "caption", "card-title", "field"],
+      spacing: ["divider", "section", "block", "field"],
     },
     classGroups: {
       "font-size": ["text-reading"],

@@ -188,7 +188,7 @@ Cada parte del Design System que aparece como card de métrica en la guía del p
 
 | Parte DS | Contrato | Card en guía |
 |---|---|---|
-| Assets (SVG e imágenes) | [`contracts/detect-assets.md`](contracts/detect-assets.md) | Assets |
+| Assets (iconos, logos, ilustraciones e imágenes de la librería) | [`contracts/detect-assets.md`](contracts/detect-assets.md) | Assets |
 | Quality & Governance | [`contracts/detect-quality.md`](contracts/detect-quality.md) | Calidad y gobernanza |
 | Component Inventory | [`contracts/detect-component-inventory.md`](contracts/detect-component-inventory.md) | Componentes (número) |
 | Component Source | [`contracts/detect-components.md`](contracts/detect-components.md) | Componentes (archivos) |

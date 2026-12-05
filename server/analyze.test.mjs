@@ -39,6 +39,44 @@ describe("analizador", () => {
     expect(files).not.toContain("src/__tests__/fixture.svg");
   });
 
+  it("Assets: solo los de la librería, no blog, landing, apps, tests ni stories (caso facebook/astryx)", () => {
+    const r = analyze([
+      "apps/docsite/public/blog/astryx-v0-7-0/cover.png",
+      "apps/docsite/public/landing/hero/hero.webp",
+      "apps/docsite/public/images/butter/1.png",
+      "apps/storybook/stories/assets/samples/photo.jpg",
+      "internal/vibe-tests/ideals/button.png",
+      "internal/vibe-tests/fixtures/assets/a.svg",
+      ".github/visual-baseline/shots/button.png",
+      "packages/native/apple/Tests/AstryxTests/Resources/icon.png",
+      "packages/cli/assets/templates/logo.svg",
+      "packages/react/src/stories/assets/sample.png",
+      "packages/react/src/icons/16/arrow.svg",
+      "packages/react/src/icons/24/arrow.svg",
+      "packages/react/src/logos/astryx.svg",
+      "packages/react/src/illustrations/empty.svg",
+    ]);
+    const assets = r.nodes.filter((n) => n.layer === "icons");
+    expect(assets.map((n) => n.sub).sort()).toEqual([
+      "packages/react/src/icons",
+      "packages/react/src/illustrations",
+      "packages/react/src/logos",
+    ]);
+    expect(assets.find((n) => n.sub === "packages/react/src/icons").files).toHaveLength(3);
+  });
+
+  it("Assets: agrupa por la carpeta que contiene los archivos, no por el primer public/", () => {
+    const r = analyze(["public/images/butter/1.png", "public/images/stone/1.png", "public/favicon.svg"]);
+    const subs = r.nodes.filter((n) => n.layer === "icons").map((n) => n.sub).sort();
+    expect(subs).toEqual(["public", "public/images/butter", "public/images/stone"]);
+  });
+
+  it("Assets: títulos únicos con contexto cuando el nombre de carpeta se repite", () => {
+    const r = analyze(["packages/react/assets/a.svg", "packages/vue/assets/b.svg", "packages/react/src/icons/x.svg"]);
+    const titles = r.nodes.filter((n) => n.layer === "icons").map((n) => n.title).sort();
+    expect(titles).toEqual(["icons", "react · assets", "vue · assets"]);
+  });
+
   it("agrupa calidad y gobernanza en bloques", () => {
     const r = analyze([
       ".github/workflows/ci.yml",

@@ -56,7 +56,7 @@ Cada archivo se compara con los contratos de `contracts/`. Un archivo puede acab
 |---|---|---|---|---|
 | **Contexto** | Lo que una persona o un agente lee antes de tocar el sistema | `README.md` raíz, `AGENTS.md` + `CLAUDE.md` + `.cursorrules`… (fusionados en una sola tarjeta), `docs/adr/` (una tarjeta con todas las decisiones), `docs/prop-map.md`, `docs/accesibilidad.md`, `CONTRIBUTING.md`, skills de `.claude/skills/` | [`project-guide-information.md`](../contracts/project-guide-information.md) | Documentación |
 | **Tokens** | Decisiones de diseño guardadas como datos: color, tipografía, espaciado, radios, sombras, movimiento | `tokens.json`, `*.tokens.json`, `colors.ts`, carpetas `tokens/`, `tokens.css`, `styles.css`, `globals.css`, un CSS con 5 o más variables en `:root`, `tailwind.config.js` | [`detect-tokens.md`](../contracts/detect-tokens.md) | Tokens |
-| **Assets** | Todos los SVG e imágenes del repositorio, agrupados por carpeta: iconos, logos, ilustraciones, fotos | `icons/`, `assets/`, `public/logo.svg`, `images/hero.png` | [`detect-assets.md`](../contracts/detect-assets.md) | Assets |
+| **Assets** | Iconos, logos, ilustraciones e imágenes de la librería, agrupados por carpeta. Sin imágenes de webs (blog, landing), apps, tests, evals ni stories ([ADR-0012](adr/0012-assets-solo-de-la-libreria.md)) | `packages/icons/`, `src/logos/`, `illustrations/`, `public/logo.svg` | [`detect-assets.md`](../contracts/detect-assets.md) | Assets |
 | **Componentes** | Los componentes oficiales de la librería | Lo que exporta el barrel file (`index.ts`) del paquete del design system; si no hay, las carpetas `components/`, `ui/`, `atoms/`… | [`detect-component-inventory.md`](../contracts/detect-component-inventory.md), [`detect-components.md`](../contracts/detect-components.md) | Componentes |
 | **Docs** | La documentación del sistema y lo que se publica | `docs/site/componentes/button.md`, `docs/tokens.md`, READMEs de paquetes y carpetas | [`project-guide-information.md`](../contracts/project-guide-information.md) | Documentación |
 | **Stories** | Variantes y props documentadas de cada componente | `Button.stories.tsx` | [`detect-storybook.md`](../contracts/detect-storybook.md) | — |
@@ -121,7 +121,7 @@ El objetivo es que el mapa muestre **solo lo que afecta al design system**. Así
 | Bloque objetivo | Estado | Detalle |
 |---|---|---|
 | Tokens (JSON y CSS) | Hecho | Archivos de tokens estructurados, hojas globales y CSS con variables en `:root`. |
-| Assets: iconos SVG e imágenes | Hecho | SVG, PNG, JPG, GIF, WebP y AVIF, agrupados por carpeta. |
+| Assets: iconos SVG e imágenes | Hecho | SVG, PNG, JPG, GIF, WebP y AVIF de la librería, agrupados por carpeta, con títulos únicos ([ADR-0012](adr/0012-assets-solo-de-la-libreria.md)). |
 | Componentes y librería de componentes | Hecho | Inventario del paquete del design system; librerías externas en Información. |
 | Calidad y gobernanza: tests, lints, checks, evals | Hecho | Bloque propio con hasta 7 tarjetas y su card en la guía. |
 | Quitar lo que no afecta al DS | Hecho | `package.json`, `tsconfig.json`, `vite.config.js` y scripts genéricos ya no se dibujan. |

@@ -11,7 +11,7 @@ El mapa tenía dos carriles genéricos, "Scripts & Tooling" y "Config & Infra", 
 
 1. **Bloques del mapa:** Reglas y documentación, Tokens, Assets, Componentes, Stories y **Calidad y gobernanza**. Desaparecen "Scripts & Tooling" y "Config & Infra".
 2. **Calidad y gobernanza** agrupa los archivos en siete tarjetas como máximo: CI checks, Evals, Visual & a11y checks, Governance, Lints, Tests y DS automations (generación de tokens o iconos, Figma Code Connect). Detalle en [`contracts/detect-quality.md`](../../contracts/detect-quality.md).
-3. **Assets** incluye SVG e imágenes (`.png`, `.jpg`, `.gif`, `.webp`, `.avif`), agrupados por carpeta.
+3. **Assets** incluye SVG e imágenes (`.png`, `.jpg`, `.gif`, `.webp`, `.avif`), agrupados por carpeta. *Acotado por [ADR-0012](0012-assets-solo-de-la-libreria.md): solo los de la librería.*
 4. La guía tiene una card más, **Calidad y gobernanza**, que cuenta esas tarjetas e ilumina sus archivos.
 
 ## Alternativas descartadas

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, ListFilter, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -258,14 +259,14 @@ export function RepoTree() {
 
       <div className="px-3 pb-2">
         <div className="relative flex items-center">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
-          <input
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+          <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr("Buscar archivo…", "Search file…")}
             aria-label={tr("Buscar en el repositorio", "Search repository")}
-            className="h-8 w-full rounded-md border border-input bg-background pr-16 pl-8 text-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-accent [&::-webkit-search-cancel-button]:hidden"
+            className="pr-16 pl-9"
           />
           <div className="absolute right-1 flex items-center gap-0.5">
             {(query || typeFilter) && (
