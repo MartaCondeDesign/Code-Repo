@@ -99,10 +99,12 @@
   --text-micro: 10px; /* insignias de tarjetas y etiquetas de conexión */
   --text-caption: 11px; /* rutas, subtítulos y metadatos */
   --text-card-title: 13px; /* título de las tarjetas del canvas */
+  --text-field: 14px; /* texto y placeholder de los campos (buscadores, URL, token) */
 
   --spacing-divider: 24px; /* entre un divisor y el contenido adyacente */
   --spacing-section: 16px; /* entre el texto de una sección y sus bloques */
   --spacing-block: 8px; /* entre bloques adyacentes */
+  --spacing-field: 36px; /* alto de los campos de texto */
 
   --color-brand-mark: #000000; /* símbolo de cmdBase (cabecera y favicon): negro puro */
   --color-brand-mark-foreground: #ffffff; /* trazo del ⌘ sobre el negro */

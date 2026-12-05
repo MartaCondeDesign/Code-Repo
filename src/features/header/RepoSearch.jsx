@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { ChevronDown, KeyRound, Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -95,7 +96,7 @@ export function RepoSearch({ value, onChange, onSubmit, recent, busy, onRequestT
       <Command shouldFilter={false} className="h-auto min-w-0 flex-1 overflow-visible rounded-none bg-transparent">
         <PopoverAnchor asChild>
           <div data-tour="repo-input" className="relative flex min-w-0 flex-1 items-center">
-            <input
+            <Input
               ref={inputRef}
               value={value}
               spellCheck={false}
@@ -114,7 +115,7 @@ export function RepoSearch({ value, onChange, onSubmit, recent, busy, onRequestT
                 }
                 if (e.key === "Escape") setOpen(false);
               }}
-              className="h-9 w-full min-w-0 rounded-md border border-input bg-background pr-24 pl-3 font-mono text-xs outline-none transition-[box-shadow,border-color] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-accent"
+              className="pr-24"
             />
             <div className="absolute right-1 flex items-center gap-0.5">
               {value && (
