@@ -115,14 +115,19 @@ Always follow the repository's existing structure and conventions.
 
 ## Design System
 
-Para mantener la consistencia estética y visual del proyecto, sigue estas especificaciones:
+Las reglas visuales no viven en documentos: viven en **tokens** y **componentes**, y los tests las protegen.
 
-- **Tipografía:** `Inter` como fuente por defecto. Si se activa la ayuda de lectura, la interfaz de usuario cambia a `OpenDyslexic` pero los bloques de código monoespaciados conservan su tipografía `--font-code`.
-- **Etiquetas de metadatos:** Las cabeceras y Kickers grises (ej. `REPOSITORY`, `FOUNDATIONS`, `WHAT IT IS`, `CODE FILE`) comparten un estándar visual unificado en `--meta-label-*` (`10px` de tamaño, `800` de peso, `1px` de interletrado, color gris `#6b7280` y todo en mayúsculas). No declares estilos locales redundantes.
-- **Botones:** 
-  - Primario: Fondo azul sólido `#2563eb` con texto blanco.
-  - Secundario (Guide, etc.): Fondo blanco `#ffffff`, borde `1px solid #bfdbfe` y texto azul `#1d4ed8`.
-- **Paneles redimensionables:** Las barras divisorias cambian el cursor al posicionar el puntero, pero no muestran líneas ni indicadores visuales invasivos en estado de reposo.
+| Qué | Dónde |
+|---|---|
+| Tokens visuales: color, tipografía (Inter / OpenDyslexic / código), etiquetas meta (`meta-label`), escalas `text-micro` / `text-caption` / `text-card-title`, espaciado del inspector (`my-divider`, `gap-section`, `gap-block`), texto de carga (`loading-text`), fondo de etiquetas de conexión | `src/index.css` |
+| Tokens numéricos del canvas y los tooltips: `zIndex` de carriles, `rowGap`, apilado de etiquetas, opacidad de conexiones, margen de tooltips | `src/lib/tokens.js` |
+| Componentes con las reglas incorporadas: botón primario y secundario, divisor de paneles sin línea en reposo, tooltips que no se salen de la ventana | `src/components/ui/` (shadcn) |
+| Tests que protegen tokens, canvas, conteos y clasificación | `src/**/*.test.js`, `server/analyze.test.mjs` (`npm test`) |
+
+Reglas de uso:
+
+- No escribas valores sueltos (`text-[11px]`, `#2563eb`, `my-6`…): usa un token. Si falta, créalo en `src/index.css` o `src/lib/tokens.js` y regístralo en `cn()` (`src/lib/utils.js`).
+- Antes de crear un componente, busca uno en `src/components/ui/` o añádelo con la CLI de shadcn.
 
 ---
 
@@ -149,7 +154,7 @@ Las reglas del producto están repartidas según su tipo. Antes de cambiar algo,
 |---|---|
 | Cómo funciona el producto, paso a paso | [`docs/como-funciona.md`](docs/como-funciona.md) |
 | Decisiones de arquitectura y producto | [`docs/adr/`](docs/adr/README.md) |
-| Especificación visual (canvas, carga, tooltips, inspector, iconos, cabecera) | [`design.md`](design.md) |
+| Reglas visuales | Tokens y componentes: ver "Design System" más arriba |
 | Detección y clasificación de cada parte del design system | [`contracts/`](contracts/) |
 
 ### Normas de trabajo
@@ -169,7 +174,7 @@ Las reglas del producto están repartidas según su tipo. Antes de cambiar algo,
 | La detección lee primero el README, después el archivo de reglas de IA y solo después los contratos. | [ADR-0004](docs/adr/0004-deteccion-por-orden-de-lectura.md) |
 | Árbol, canvas, inspector y guía comparten una única selección (`useMap()`). | [ADR-0005](docs/adr/0005-seleccion-compartida.md) |
 | El buscador del árbol es literal; máximo 100 resultados; carpetas contraídas a partir de 150 archivos. | [ADR-0006](docs/adr/0006-busqueda-literal.md) |
-| Carriles con `zIndex: -1`, conexiones siempre al 100% de opacidad, etiquetas opacas y apiladas cada 18px. | [`design.md` › Canvas](design.md#canvas-mapa-visual) |
+| Carriles con `zIndex: -1`, conexiones siempre al 100% de opacidad, etiquetas opacas y apiladas cada 18px. | `src/lib/tokens.js` + `src/features/canvas/flow.test.js` |
 
 ---
 
@@ -181,7 +186,8 @@ Cada parte del Design System que aparece como card de métrica en la guía del p
 
 | Parte DS | Contrato | Card en guía |
 |---|---|---|
-| Assets (SVG icons) | [`contracts/detect-assets.md`](contracts/detect-assets.md) | Assets |
+| Assets (SVG e imágenes) | [`contracts/detect-assets.md`](contracts/detect-assets.md) | Assets |
+| Quality & Governance | [`contracts/detect-quality.md`](contracts/detect-quality.md) | Calidad y gobernanza |
 | Component Inventory | [`contracts/detect-component-inventory.md`](contracts/detect-component-inventory.md) | Componentes (número) |
 | Component Source | [`contracts/detect-components.md`](contracts/detect-components.md) | Componentes (archivos) |
 | Design Tokens | [`contracts/detect-tokens.md`](contracts/detect-tokens.md) | Tokens |
@@ -216,6 +222,9 @@ npm install
 # Iniciar servidor local de desarrollo (Vite)
 npm run dev
 
+# Ejecutar los tests
+npm test
+
 # Compilar activos de producción
 npm run build
 
@@ -227,6 +236,6 @@ npm run preview
 
 ## Flujo de trabajo
 
-1. **Investigar primero:** Antes de realizar cambios, asegúrate de verificar el comportamiento actual y leer las guías de diseño.
+1. **Investigar primero:** Antes de realizar cambios, verifica el comportamiento actual, lee los ADRs y los contratos afectados, y ejecuta `npm test`.
 2. **Bypass Sandbox:** Las operaciones de compilación que requieran acceso a dependencias externas o validación de red del sistema de PostCSS de Vite, así como comandos CLI externos (como `git push` o `npx vercel`), deben ejecutarse con la opción `BypassSandbox: true` para evitar restricciones de puerto y lectura de ficheros.
 3. **Subida:** trabaja en una rama, sube los cambios y abre una PR hacia `main`. No ejecutes `npx vercel deploy`: el despliegue en Vercel se hace a mano.

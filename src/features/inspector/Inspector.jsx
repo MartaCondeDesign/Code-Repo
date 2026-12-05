@@ -86,7 +86,7 @@ function ExplanationActions({ level, onNext, onReset }) {
 function NodeExplanation({ node, level, setLevel, compact }) {
   const { lang, t, tr } = useI18n();
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-section">
       {level > 0 ? (
         <Block label={tr(`Explicación ${level} de 3`, `Explanation ${level} of 3`)}>{alternateExplanation(node, lang, level)}</Block>
       ) : (
@@ -129,32 +129,32 @@ export function Inspector() {
         <div className="grid gap-1 pr-8">
           <span className="meta-label">{t.information}</span>
           <h2 className={cn("text-lg leading-tight font-bold break-words", (isFile || isFolder) && "font-mono text-base")}>{title}</h2>
-          {(isFile || isFolder) && <p className="font-mono text-[11px] break-all text-muted-foreground">{path}</p>}
+          {(isFile || isFolder) && <p className="font-mono text-caption break-all text-muted-foreground">{path}</p>}
           {!isFile && !isFolder && selectedNode && <p className="text-xs text-muted-foreground">{subFor(selectedNode, lang)}</p>}
           {typeLabel && <p className="text-xs font-medium text-muted-foreground">{typeLabel}</p>}
         </div>
 
-        <Separator className="my-6" />
+        <Separator className="my-divider" />
 
         {isFile && (
-          <div className="grid gap-4">
+          <div className="grid gap-section">
             <VisualPreview path={path} content={content} repoUrl={data.repoUrl} />
             <Block label={t.what}>
               <RichText text={getFileExplanation(path, lang, selectedNode, content)} />
             </Block>
-            <div className="grid gap-2">
-              <dl className="grid grid-cols-2 gap-2">
+            <div className="grid gap-block">
+              <dl className="grid grid-cols-2 gap-block">
                 <div className="rounded-md border bg-background p-2.5">
-                  <dt className="text-[11px] text-muted-foreground">{tr("Tipo / Lenguaje", "Type / Language")}</dt>
+                  <dt className="text-caption text-muted-foreground">{tr("Tipo / Lenguaje", "Type / Language")}</dt>
                   <dd className="text-sm font-semibold">{codeLanguage(path)}</dd>
                 </div>
                 <div className="rounded-md border bg-background p-2.5">
-                  <dt className="text-[11px] text-muted-foreground">{tr("Líneas de código", "Code lines")}</dt>
+                  <dt className="text-caption text-muted-foreground">{tr("Líneas de código", "Code lines")}</dt>
                   <dd className="text-sm font-semibold tabular-nums">{lineCount ?? "—"}</dd>
                 </div>
               </dl>
               <div className="overflow-hidden rounded-lg border bg-background">
-                <div className="flex items-center justify-between gap-2 border-b bg-muted px-3 py-1.5 text-[11px] text-muted-foreground">
+                <div className="flex items-center justify-between gap-2 border-b bg-muted px-3 py-1.5 text-caption text-muted-foreground">
                   <span>
                     {codeLanguage(path)} · {lineCount == null ? "—" : `${lineCount} ${tr("líneas", "lines")}`}
                   </span>
@@ -170,7 +170,7 @@ export function Inspector() {
                   )}
                 </div>
                 {content != null ? (
-                  <pre className="max-h-80 overflow-auto p-3 text-[11px] leading-relaxed">
+                  <pre className="max-h-80 overflow-auto p-3 text-caption leading-relaxed">
                     <code>{content}</code>
                   </pre>
                 ) : (
@@ -190,7 +190,7 @@ export function Inspector() {
         )}
 
         {!isFile && !isFolder && selectedNode && (
-          <div className="grid gap-4">
+          <div className="grid gap-section">
             {selectedNode.files?.length > 0 && (
               <div className="grid gap-1">
                 {selectedNode.files.slice(0, 12).map((file) => (
@@ -198,14 +198,14 @@ export function Inspector() {
                     key={file}
                     type="button"
                     onClick={() => selectPath(file)}
-                    className="flex items-start gap-1.5 rounded-md px-1.5 py-1 text-left font-mono text-[11px] break-all text-secondary-foreground hover:bg-accent"
+                    className="flex items-start gap-1.5 rounded-md px-1.5 py-1 text-left font-mono text-caption break-all text-secondary-foreground hover:bg-accent"
                   >
                     <CornerDownRight className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
                     {file}
                   </button>
                 ))}
                 {selectedNode.files.length > 12 && (
-                  <span className="px-1.5 text-[11px] text-muted-foreground">+{selectedNode.files.length - 12}</span>
+                  <span className="px-1.5 text-caption text-muted-foreground">+{selectedNode.files.length - 12}</span>
                 )}
               </div>
             )}
@@ -215,8 +215,8 @@ export function Inspector() {
 
         {(isFile || isFolder) && selectedNode && (
           <>
-            <Separator className="my-6" />
-            <div className="grid gap-4">
+            <Separator className="my-divider" />
+            <div className="grid gap-section">
               <span className="meta-label">{t.relatedTo}</span>
               <NodeExplanation node={selectedNode} level={level} setLevel={setLevel} compact />
             </div>

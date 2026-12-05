@@ -89,7 +89,7 @@ export function TokenDialog({ request, initialToken, persisted, onClose, onSubmi
               <ShieldCheck className="size-3.5" aria-hidden="true" />
               {tr("Privacidad y seguridad", "Privacy & security")}
             </span>
-            <p className="text-[11px] leading-relaxed text-accent-foreground/90">
+            <p className="text-caption leading-relaxed text-accent-foreground/90">
               {tr(
                 "Code Repo no guarda código, datos del repositorio ni tokens en servidores o bases de datos. El análisis se hace en memoria durante una única sesión y el token solo se usa para autenticar la petición a GitHub.",
                 "Code Repo does not store code, repository data or tokens on servers or databases. Analysis runs in memory for a single session and the token is only used to authenticate the request to GitHub."

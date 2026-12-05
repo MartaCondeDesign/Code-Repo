@@ -29,8 +29,7 @@ const LAYER_DEFS = [
   { id: "icons", label: "Assets", color: "#60a5fa" },
   { id: "components", label: "Components", color: "#34d399" },
   { id: "stories", label: "Stories", color: "#38bdf8" },
-  { id: "scripts", label: "Scripts & Tooling", color: "#f472b6" },
-  { id: "config", label: "Config & Infra", color: "#fb7185" },
+  { id: "quality", label: "Quality & Governance", color: "#f472b6" },
 ];
 
 const LAYER_SUB = {
@@ -39,8 +38,7 @@ const LAYER_SUB = {
   icons: ["Assets vectoriales y recursos visuales", "Vector assets and visual resources"],
   components: ["Código fuente del design system", "Design system source code"],
   stories: ["Variantes y props visibles", "Visible variants & props"],
-  scripts: ["Automatización y tooling", "Automation & tooling"],
-  config: ["Contratos y configuración", "Contracts & configuration"],
+  quality: ["Tests, lints, checks, evals y gobernanza", "Tests, lints, checks, evals & governance"],
 };
 
 const VERB_COLORS = {
@@ -50,6 +48,7 @@ const VERB_COLORS = {
   reads: "#38bdf8",
   writes: "#f472b6",
   orchestrates: "#fb7185",
+  checks: "#f472b6",
 };
 
 const VERB_DEFS_ES = {
@@ -59,6 +58,7 @@ const VERB_DEFS_ES = {
   reads: "El script lee configuración o datos para automatizar.",
   writes: "El script escribe o sincroniza artefactos.",
   orchestrates: "El documento o regla orquesta cómo se construye el sistema.",
+  checks: "Un test, lint o check comprueba esta parte del sistema.",
 };
 
 const VERB_DEFS_EN = {
@@ -68,6 +68,7 @@ const VERB_DEFS_EN = {
   reads: "The script reads configuration or data to automate.",
   writes: "The script writes or syncs artifacts.",
   orchestrates: "The document or rule orchestrates how the system is built.",
+  checks: "A test, lint or check verifies this part of the system.",
 };
 
 const SOURCE_EXT = /\.(tsx?|jsx?|mjs|vue|svelte)$/;
@@ -276,8 +277,7 @@ function runAnalysis({ files, fileContents, read, readmeContent, aiRulesContent,
   // Contrato detect-tokens: un CSS que define custom properties en :root es fuente de tokens.
   const tokens = files.filter((f) => isTokenFile(f) || definesCssVariables(f, read));
   const stories = collectStories(files);
-  const scripts = collectScripts(files);
-  const configFiles = files.filter(isConfigFile);
+  const quality = collectQuality(files);
   const docs = collectDocs(files);
   const skills = collectSkills(files);
 
@@ -292,15 +292,14 @@ function runAnalysis({ files, fileContents, read, readmeContent, aiRulesContent,
 
   const raw = [];
   for (const s of skills) raw.push(skillNode(s));
-  const ruleFiles = configFiles.filter(isRuleFile);
+  const ruleFiles = files.filter(isRuleFile);
   if (ruleFiles.length > 0) raw.push(ruleNode(ruleFiles));
   for (const d of doc.shown) raw.push(docNode(d));
   for (const t of tok.shown) raw.push(tokenNode(t));
   for (const [dir, svgFiles] of assetFolders.shown) raw.push(assetFolderNode(dir, svgFiles));
   for (const c of comp.shown) raw.push(componentNode(c));
   for (const s of stories) raw.push(storyNode(s, components));
-  for (const s of scripts) raw.push(scriptNode(s));
-  for (const f of configFiles.filter((f) => !isRuleFile(f))) raw.push(configNode(f));
+  for (const group of quality) raw.push(qualityNode(group));
 
   // Regla 37: toda tarjeta debe estar respaldada por archivos reales del árbol.
   const listed = new Set(files.slice(0, MAX_FILES));
@@ -944,22 +943,112 @@ function collectStories(files) {
   );
 }
 
-function collectScripts(files) {
-  const inScriptsDir = files.filter((f) => /(^|\/)(scripts|tools|automation|bin|tasks|generators)\//.test(f));
-  const rootScripts = files.filter((f) => /\.(mjs|cjs)$/.test(f) && !f.includes("/"));
-  const buildTools = files.filter((f) =>
-    /(^|\/)(vite|rollup|webpack|tsup|gulp|esbuild|nx|turbo)[^/]*\.(config\.)?[jt]s$/.test(f)
-  );
-  const unique = new Map();
-  for (const f of [...inScriptsDir, ...rootScripts, ...buildTools]) unique.set(f, f);
-  return [...unique.values()].sort((a, b) => a.localeCompare(b)).slice(0, 8);
+/* ---------------- calidad y gobernanza ---------------- */
+// Cómo se mantiene el sistema: checks de CI, evals, regresión visual,
+// gobernanza, lints, tests y automatizaciones propias del design system.
+// Cada archivo cae en el primer grupo que coincide (el orden importa).
+
+const QUALITY_SKIP = /(^|\/)(node_modules|dist|build|coverage|__fixtures__|fixtures?|examples?)\//i;
+const CODE_EXT = /\.[cm]?[jt]sx?$/i;
+
+const QUALITY_GROUPS = [
+  {
+    id: "ci",
+    title: "CI checks",
+    match: (f, base) =>
+      /^\.github\/workflows\/[^/]+\.ya?ml$/i.test(f) ||
+      /^(\.gitlab-ci\.ya?ml|\.circleci\/config\.ya?ml|azure-pipelines\.ya?ml|bitbucket-pipelines\.ya?ml|Jenkinsfile)$/i.test(f),
+    what: ["Checks automáticos que se ejecutan en cada cambio (integración continua).", "Automatic checks that run on every change (continuous integration)."],
+    does: ["Impiden que entre un cambio que rompe la build, los tests o los lints del sistema.", "Stop changes that break the system's build, tests or lints from getting in."],
+  },
+  {
+    id: "evals",
+    title: "Evals",
+    match: (f, base) => /(^|\/)evals?\//i.test(f) || /\.evals?\.([cm]?[jt]sx?|ya?ml|json)$/i.test(base) || /^promptfooconfig\.ya?ml$/i.test(base),
+    what: ["Evaluaciones que miden la calidad de respuestas o resultados generados con IA.", "Evaluations measuring the quality of AI-generated answers or results."],
+    does: ["Comprueban que los agentes y prompts del sistema siguen respondiendo bien tras cada cambio.", "Check that the system's agents and prompts keep answering well after every change."],
+  },
+  {
+    id: "visual",
+    title: "Visual & a11y checks",
+    match: (f, base) =>
+      /^(chromatic\.config\.json|\.percy\.ya?ml|backstop\.json|lostpixel\.config\.[cm]?[jt]s|\.loki(rc)?(\.[\w.]+)?|\.?lighthouserc(\.[\w.]+)?|\.pa11yci(\.[\w.]+)?)$/i.test(base) ||
+      /(^|\/)\.storybook\/test-runner\.[cm]?[jt]s$/i.test(f) ||
+      /\.(a11y|visual)\.(test|spec)\.[cm]?[jt]sx?$/i.test(base),
+    what: ["Pruebas de regresión visual y accesibilidad de los componentes.", "Visual regression and accessibility tests for components."],
+    does: ["Detectan cambios visuales no deseados y problemas de accesibilidad antes de publicar.", "Catch unwanted visual changes and accessibility issues before release."],
+  },
+  {
+    id: "governance",
+    title: "Governance",
+    match: (f, base) =>
+      /^CODEOWNERS$/.test(base) ||
+      /^\.changeset\/config\.json$/i.test(f) ||
+      /^\.github\/(pull_request_template\.md|PULL_REQUEST_TEMPLATE\/.+|ISSUE_TEMPLATE\/.+|dependabot\.ya?ml|renovate\.json5?)$/i.test(f) ||
+      /^(renovate\.json5?|\.renovaterc(\.json)?|dangerfile\.[cm]?[jt]s|lefthook\.ya?ml|\.lintstagedrc(\.[\w.]+)?|lint-staged\.config\.[cm]?[jt]s|\.releaserc(\.[\w.]+)?|release-please-config\.json)$/i.test(base) ||
+      /^\.husky\/[^/_][^/]*$/.test(f),
+    what: ["Reglas de gobernanza: quién revisa qué, cómo se versiona y cómo se publican los cambios.", "Governance rules: who reviews what, how versions are bumped and how changes are released."],
+    does: ["Asegura que cada cambio del sistema pasa por las personas y los pasos acordados.", "Ensures every change to the system goes through the agreed people and steps."],
+  },
+  {
+    id: "lint",
+    title: "Lints",
+    match: (f, base) =>
+      /^(\.?eslint(rc)?(\.[\w.]+)?|eslint\.config\.[cm]?[jt]s|\.?stylelint(rc)?(\.[\w.]+)?|stylelint\.config\.[cm]?[jt]s|\.prettierrc(\.[\w.]+)?|prettier\.config\.[cm]?[jt]s|biome\.jsonc?|\.?commitlint(rc)?(\.[\w.]+)?|commitlint\.config\.[cm]?[jt]s|\.markdownlint(-cli2)?(\.[\w.]+)?|\.?oxlintrc(\.json)?)$/i.test(base),
+    what: ["Reglas automáticas de estilo y calidad para código, estilos, tokens y mensajes.", "Automatic style and quality rules for code, styles, tokens and messages."],
+    does: ["Señalan errores y usos incorrectos del sistema mientras se escribe el código.", "Flag mistakes and incorrect uses of the system while code is written."],
+  },
+  {
+    id: "tests",
+    title: "Tests",
+    match: (f, base) =>
+      /^(vitest|jest|playwright|cypress|karma)\.config\.[cm]?[jt]s$|^(vitest\.workspace|jest\.config)\.(json|[cm]?[jt]s)$/i.test(base) ||
+      (CODE_EXT.test(base) && (/\.(test|spec)\.[cm]?[jt]sx?$/i.test(base) || /(^|\/)(__tests__|e2e)\//i.test(f))),
+    what: ["Tests automáticos que comprueban que los componentes y utilidades funcionan.", "Automated tests checking that components and utilities work."],
+    does: ["Protegen el comportamiento del sistema: si algo se rompe, el test falla.", "Protect the system's behavior: if something breaks, the test fails."],
+  },
+  {
+    id: "automation",
+    title: "DS automations",
+    match: (f, base) =>
+      /^(style-dictionary|sd)\.config\.[\w.]+$/i.test(base) ||
+      /^figma\.config\.json$/i.test(base) ||
+      /\.figma\.[cm]?[jt]sx?$/i.test(base) ||
+      (/(^|\/)(scripts|tools|generators|automation|bin|tasks)\//i.test(f) && /token|icon|svg|figma|theme|colou?r|font|sprite|style|palette/i.test(f)),
+    what: ["Automatizaciones propias del design system: generación de tokens, iconos o sincronización con Figma.", "Design-system automations: token or icon generation, or Figma sync."],
+    does: ["Mantienen sincronizados diseño y código sin pasos manuales.", "Keep design and code in sync without manual steps."],
+  },
+];
+
+const MAX_QUALITY_FILES = 200;
+
+function collectQuality(files) {
+  const groups = new Map(QUALITY_GROUPS.map((g) => [g.id, []]));
+  for (const f of files) {
+    if (QUALITY_SKIP.test(f)) continue;
+    const base = path.basename(f);
+    const group = QUALITY_GROUPS.find((g) => g.match(f, base));
+    if (group) groups.get(group.id).push(f);
+  }
+  return QUALITY_GROUPS
+    .map((g) => ({ ...g, files: groups.get(g.id).sort((a, b) => a.localeCompare(b)) }))
+    .filter((g) => g.files.length > 0);
 }
 
-function isConfigFile(f) {
-  const base = path.basename(f);
-  if (/^agenta?\.md$/i.test(base) || /^claude\.md$/i.test(base)) return true;
-  if (/(^|\/)package\.json$/.test(f)) return true;
-  return /(^|\/)(tsconfig|jsconfig|astro|next|nuxt|tailwind|postcss|prettier|eslint)[^/]*\.json$/.test(f);
+function qualityNode(group) {
+  const n = group.files.length;
+  return {
+    layer: "quality",
+    title: group.title,
+    sub: [`${n} ${n === 1 ? "archivo" : "archivos"}`, `${n} ${n === 1 ? "file" : "files"}`],
+    tag: "quality",
+    kind: group.id,
+    files: group.files.slice(0, MAX_QUALITY_FILES),
+    what: group.what[0],
+    what_en: group.what[1],
+    does: group.does[0],
+    does_en: group.does[1],
+  };
 }
 
 const DOC_NOISE = /(^|\/)(changelog|license|licence|code_of_conduct|security|notice|authors|history)(\.[\w-]+)?\.mdx?$|(^|\/)(\.changeset|\.github|node_modules|__tests__|__fixtures__|fixtures?)\//i;
@@ -1049,12 +1138,15 @@ function tokenNode(file) {
   };
 }
 
-// Collect ALL SVG files from the repo as visual assets.
-// Excludes test/spec/story files and IconButton (a UI component, not an asset).
+// Todos los assets visuales: SVG (iconos, logos, ilustraciones) e imágenes.
+// Excluye tests, stories, carpetas generadas e IconButton (es un componente).
+const ASSET_EXT = /\.(svg|png|jpe?g|gif|webp|avif)$/i;
+const NOT_ASSET_DIR = /(^|\/)(node_modules|dist|build|coverage|\.github)\//i;
+
 function collectAssets(files) {
   return files.filter((f) => {
     const lower = f.toLowerCase();
-    if (!lower.endsWith(".svg")) return false;
+    if (!ASSET_EXT.test(lower) || NOT_ASSET_DIR.test(lower)) return false;
     if (/\.(stories?|test|spec)\./i.test(lower)) return false;
     if (/(^|\/)(__tests__|__mocks__|__fixtures__|e2e)(\/|$)/i.test(lower)) return false;
     if (/iconbutton/i.test(lower)) return false;
@@ -1085,18 +1177,22 @@ function groupAssetsByFolder(svgFiles) {
   return folderMap;
 }
 
-function assetFolderNode(folderPath, svgFiles) {
+function assetFolderNode(folderPath, assetFiles) {
   const name = folderPath.split("/").pop() || folderPath;
+  const svg = assetFiles.filter((f) => /\.svg$/i.test(f)).length;
+  const images = assetFiles.length - svg;
+  const partsEs = [svg && `${svg} SVG`, images && `${images} ${images === 1 ? "imagen" : "imágenes"}`].filter(Boolean).join(" y ");
+  const partsEn = [svg && `${svg} SVG`, images && `${images} ${images === 1 ? "image" : "images"}`].filter(Boolean).join(" and ");
   return {
     layer: "icons",
     title: name,
     sub: folderPath,
     tag: "asset",
-    files: [folderPath, ...svgFiles],
-    what: `Carpeta con ${svgFiles.length} archivos SVG del repositorio.`,
-    what_en: `Folder with ${svgFiles.length} SVG files from the repository.`,
-    does: "Contiene activos visuales vectoriales usados en el producto o el sistema de diseño.",
-    does_en: "Contains vector visual assets used in the product or design system.",
+    files: [folderPath, ...assetFiles],
+    what: `Carpeta con ${partsEs} del repositorio.`,
+    what_en: `Folder with ${partsEn} from the repository.`,
+    does: "Contiene recursos visuales (iconos, logos, ilustraciones o imágenes) usados en el producto o el sistema de diseño.",
+    does_en: "Contains visual resources (icons, logos, illustrations or images) used in the product or design system.",
   };
 }
 
@@ -1172,34 +1268,6 @@ function storyNode(file, components) {
     what_en: `Storybook stories for the ${base} component.`,
     does: "Muestran variantes y props visibles: definen el contrato que se replica en la UI.",
     does_en: "Show visible variants and props: they define the contract replicated in the UI.",
-  };
-}
-
-function scriptNode(file) {
-  return {
-    layer: "scripts",
-    title: baseName(file),
-    sub: dirName(file),
-    tag: "tool",
-    files: [file],
-    what: "Script de automatización o configuración de build.",
-    what_en: "Automation or build configuration script.",
-    does: "Automatiza tareas de generación, sync o verificación del sistema.",
-    does_en: "Automates generation, sync or verification tasks for the system.",
-  };
-}
-
-function configNode(file) {
-  return {
-    layer: "config",
-    title: baseName(file),
-    sub: dirName(file),
-    tag: "config",
-    files: [file],
-    what: "Archivo de configuración que define el contrato del paquete.",
-    what_en: "Configuration file defining the package contract.",
-    does: "Declara dependencias, scripts y ajustes del proyecto.",
-    does_en: "Declares dependencies, scripts and project settings.",
   };
 }
 
@@ -1282,7 +1350,7 @@ function verbFor(src, tgt) {
   if (src.layer === "stories" && tgt.layer === "components") return "defines";
   if (tgt.layer === "tokens") return "uses";
   if (src.layer === "components" && tgt.layer === "components") return "imports";
-  if (src.layer === "scripts") return "reads";
+  if (src.layer === "quality") return "checks";
   if (src.layer === "rules") return "orchestrates";
   return "imports";
 }

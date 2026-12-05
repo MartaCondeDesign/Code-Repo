@@ -32,10 +32,21 @@ export const CATEGORIES = [
   {
     id: "assets",
     label: { es: "Assets", en: "Assets" },
-    hint: { es: "Carpetas con archivos SVG", en: "Folders with SVG files" },
+    hint: { es: "Carpetas con SVG e imágenes", en: "Folders with SVG files and images" },
     totalKey: "assetTotal",
     cappedKey: "assetsCapped",
     matches: (node) => node.tag === "asset" || node.tag === "icon" || node.layer === "icons",
+  },
+  {
+    id: "quality",
+    label: { es: "Calidad y gobernanza", en: "Quality & governance" },
+    hint: {
+      es: "Grupos de checks de CI, tests, lints, evals, regresión visual, gobernanza y automatizaciones del sistema",
+      en: "Groups of CI checks, tests, lints, evals, visual regression, governance and system automations",
+    },
+    totalKey: null,
+    cappedKey: null,
+    matches: (node) => node.tag === "quality" || node.layer === "quality",
   },
 ];
 

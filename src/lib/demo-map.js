@@ -6,15 +6,16 @@ const DEFAULT_FILES = [
 ];
 
 const DEFAULT_LAYERS = [
-  { id: "docs", label: "Docs & workflow", sub: "Reglas, documentación y automatización", sub_en: "Rules, documentation, and automation", color: "#a78bfa" },
+  { id: "docs", label: "Docs", sub: "Reglas y documentación", sub_en: "Rules and documentation", color: "#a78bfa" },
   { id: "foundation", label: "Foundations", sub: "Tokens y configuración compartida", sub_en: "Shared tokens and configuration", color: "#fbbf24" },
   { id: "ui", label: "UI components", sub: "Piezas reutilizables de la interfaz", sub_en: "Reusable interface building blocks", color: "#34d399" },
   { id: "app", label: "Application", sub: "Pantallas, datos y punto de entrada", sub_en: "Screens, data, and entry point", color: "#38bdf8" },
+  { id: "quality", label: "Quality & Governance", sub: "Tests, lints, checks, evals y gobernanza", sub_en: "Tests, lints, checks, evals & governance", color: "#f472b6" },
 ];
 
 const DEFAULT_NODES = [
   { id: "architecture", layer: "docs", title: "architecture.md", sub: "docs · system overview", tag: "doc", files: ["docs/architecture.md"], what: "Documento que resume las partes del proyecto y cómo se relacionan.", what_en: "Document summarizing the project parts and how they relate.", does: "Ayuda a una persona nueva a entender la arquitectura antes de editar código.", does_en: "Helps a newcomer understand the architecture before editing code." },
-  { id: "ci", layer: "docs", title: "CI workflow", sub: ".github/workflows", tag: "workflow", files: [".github/workflows/ci.yml"], what: "Automatización que comprueba cada cambio enviado al repositorio.", what_en: "Automation that checks every change pushed to the repository.", does: "Instala dependencias, ejecuta pruebas y genera la aplicación.", does_en: "Installs dependencies, runs tests, and builds the application." },
+  { id: "ci", layer: "quality", title: "CI checks", sub: ".github/workflows", tag: "quality", files: [".github/workflows/ci.yml"], what: "Automatización que comprueba cada cambio enviado al repositorio.", what_en: "Automation that checks every change pushed to the repository.", does: "Instala dependencias, ejecuta pruebas y genera la aplicación.", does_en: "Installs dependencies, runs tests, and builds the application." },
   { id: "tokens", layer: "foundation", title: "tokens.css", sub: "color · type · spacing", tag: "tokens", files: ["src/styles/tokens.css"], what: "Variables visuales compartidas por toda la interfaz.", what_en: "Visual variables shared across the interface.", does: "Mantiene colores, tipografía y espaciado consistentes.", does_en: "Keeps colors, typography, and spacing consistent." },
   { id: "package", layer: "foundation", title: "package.json", sub: "dependencies · scripts", tag: "config", files: ["package.json"], what: "Contrato técnico del proyecto con sus dependencias y comandos.", what_en: "The project's technical contract with dependencies and commands.", does: "Permite instalar, ejecutar y compilar la aplicación.", does_en: "Enables installing, running, and building the application." },
   { id: "button", layer: "ui", title: "Button", sub: "src/components", tag: "component", files: ["src/components/Button.jsx"], what: "Botón reutilizable con variantes primaria y secundaria.", what_en: "Reusable button with primary and secondary variants.", does: "Unifica las acciones principales de la interfaz.", does_en: "Standardizes primary actions throughout the interface." },

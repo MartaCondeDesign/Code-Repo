@@ -1,11 +1,15 @@
 import { clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-// `text-reading` es una utilidad propia de tamaño (index.css). Sin esto,
-// tailwind-merge la confunde con un color y la elimina al combinarla con
-// clases como `text-accent-foreground`, cambiando el tamaño del texto.
+// Utilidades y escalas propias de src/index.css. Sin registrarlas,
+// tailwind-merge confunde p. ej. `text-reading` con un color y la elimina
+// al combinarla con `text-accent-foreground`.
 const twMerge = extendTailwindMerge({
   extend: {
+    theme: {
+      text: ["micro", "caption", "card-title"],
+      spacing: ["divider", "section", "block"],
+    },
     classGroups: {
       "font-size": ["text-reading"],
     },

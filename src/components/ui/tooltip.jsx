@@ -1,5 +1,6 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { TOOLTIP } from "@/lib/tokens.js"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
 
 function TooltipProvider({
@@ -30,7 +31,7 @@ function TooltipTrigger({
 function TooltipContent({
   className,
   sideOffset = 0,
-  collisionPadding = 10, // regla 41: nunca a menos de 10px del borde del viewport
+  collisionPadding = TOOLTIP.collisionPadding, // nunca pegado al borde de la ventana
   children,
   ...props
 }) {

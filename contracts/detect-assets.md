@@ -133,9 +133,8 @@ ASSETS INTERNOS (SVGs propios) → card de métrica (nodo en canvas) — NO se m
 
 Reglas que vivían en AGENTS.md (antes 33, 34 y 37) y aplican a este contrato:
 
-1. **Carril de Assets.** El canvas tiene un carril dedicado (capa `icons`, etiqueta visible "Assets") con **todos** los `.svg` del repositorio agrupados por carpeta: una tarjeta por carpeta. Se incluyen logos, ilustraciones, iconos, banners y cualquier otro SVG.
-2. **Exclusiones.** Solo se excluyen los SVG de carpetas de tests (`__tests__`, `__mocks__`, `__fixtures__`, `e2e`) y los archivos de stories o spec.
+1. **Carril de Assets.** El canvas tiene un carril dedicado (capa `icons`, etiqueta visible "Assets") con **todos** los `.svg` e imágenes (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`) del repositorio agrupados por carpeta: una tarjeta por carpeta. Se incluyen logos, ilustraciones, iconos, banners y fotos ([ADR-0009](../docs/adr/0009-solo-lo-que-afecta-al-design-system.md)).
+2. **Exclusiones.** Se excluyen los archivos de carpetas de tests (`__tests__`, `__mocks__`, `__fixtures__`, `e2e`), de stories o spec, y los de `node_modules`, `dist`, `build`, `coverage` y `.github`.
 3. **`IconButton` no es un icono.** Es un componente de interfaz. Nunca se clasifica como asset ni como icono, ni él ni sus variantes.
 4. **Card de la guía.** La card "Assets" cuenta exactamente las tarjetas del carril (ver [ADR-0003](../docs/adr/0003-repositorio-fuente-de-verdad.md)). Al pulsarla se iluminan esas tarjetas en el canvas y sus carpetas en el árbol.
 5. **Externos frente a internos.** Las librerías externas de iconos (Lucide, Octicons, Heroicons, Tabler…) se nombran solo en la sección Información de la guía ("Assets: Lucide"). Los SVG propios del repositorio solo cuentan en la card. Nunca se duplica entre las dos secciones.
-6. **Estado actual:** las imágenes de mapa de bits (`.png`, `.jpg`, `.webp`…) no forman parte del carril; solo los `.svg`.

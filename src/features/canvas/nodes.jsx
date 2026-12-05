@@ -1,3 +1,4 @@
+import { edgeLabelOffsetY } from "@/lib/tokens.js";
 import { memo } from "react";
 import { BaseEdge, EdgeLabelRenderer, Handle, Position, getBezierPath } from "@xyflow/react";
 import { cn } from "@/lib/utils";
@@ -17,12 +18,12 @@ export const ChipNode = memo(function ChipNode({ data }) {
       <Handle type="target" position={Position.Top} style={{ background: color }} />
       <Handle type="source" position={Position.Bottom} style={{ background: color }} />
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 text-[13px] leading-tight font-semibold break-words">{data.title}</div>
-        <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: `${color}1f`, color }}>
+        <div className="min-w-0 text-card-title leading-tight font-semibold break-words">{data.title}</div>
+        <span className="shrink-0 rounded px-1.5 py-0.5 text-micro font-semibold" style={{ background: `${color}1f`, color }}>
           {data.tag}
         </span>
       </div>
-      {data.sub && <div className="mt-1 truncate text-[11px] text-muted-foreground">{data.sub}</div>}
+      {data.sub && <div className="mt-1 truncate text-caption text-muted-foreground">{data.sub}</div>}
     </div>
   );
 });
@@ -38,7 +39,7 @@ export const LaneNode = memo(function LaneNode({ data }) {
         <span className="text-sm font-bold" style={{ color: data.color }}>
           {data.label}
         </span>
-        <span className="text-[11px] text-muted-foreground">{data.sub}</span>
+        <span className="text-caption text-muted-foreground">{data.sub}</span>
       </div>
     </div>
   );
@@ -53,9 +54,9 @@ export const LabeledEdge = memo(function LabeledEdge({ id, sourceX, sourceY, sou
       {!data?.hideLabel && (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan pointer-events-none absolute rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+            className="nodrag nopan pointer-events-none absolute rounded-full border px-2 py-0.5 text-micro font-semibold"
             style={{
-              transform: `translate(-50%, -50%) translate(${targetX}px, ${targetY + (data?.labelOffsetY ?? -14)}px)`,
+              transform: `translate(-50%, -50%) translate(${targetX}px, ${targetY + (data?.labelOffsetY ?? edgeLabelOffsetY(0))}px)`,
               color: data.color,
               borderColor: data.color,
               background: "var(--edge-label-bg)",

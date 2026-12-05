@@ -78,7 +78,7 @@ contracts/                Detection contracts for each design-system part
 
 - [`docs/como-funciona.md`](docs/como-funciona.md): how Code Repo reads a repository, classifies it into blocks and decides what to show (Spanish).
 - [`docs/adr/`](docs/adr/README.md): architecture decision records.
-- [`design.md`](design.md): visual rules (typography, buttons, canvas, loading screen, tooltips, inspector).
+- Visual rules live as tokens (`src/index.css`, `src/lib/tokens.js`) and shadcn components (`src/components/ui/`), protected by tests (`npm test`).
 - [`contracts/`](contracts/): detection contracts for each design-system part.
 
 ## License

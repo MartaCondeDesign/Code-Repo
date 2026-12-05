@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Background, Controls, MarkerType, ReactFlow } from "@xyflow/react";
+import { Background, Controls, ReactFlow } from "@xyflow/react";
 import { Progress } from "@/components/ui/progress";
 import { useI18n } from "@/lib/i18n.jsx";
 import { useMap } from "@/state/map-store.jsx";
+import { buildFlowEdges, buildFlowNodes } from "./flow.js";
 import { buildLayout } from "./layout.js";
 import { ChipNode, LabeledEdge, LaneNode } from "./nodes.jsx";
 
 const nodeTypes = { chip: ChipNode, lane: LaneNode };
 const edgeTypes = { labeled: LabeledEdge };
-const FALLBACK_COLOR = "#a78bfa";
 
 function LoadingOverlay({ progress }) {
   const { t } = useI18n();
@@ -20,10 +20,10 @@ function LoadingOverlay({ progress }) {
           <span className="w-9 text-right text-xs tabular-nums">{Math.round(progress)}%</span>
         </div>
         {/* Regla 34: ambas líneas a 14px, peso regular y negro puro */}
-        <p className="m-0 text-[14px]! font-normal! text-[#000000]!">
+        <p className="loading-text m-0">
           {t.repoAnalyzing}
           <br />
-          <span className="text-[14px]! font-normal! text-[#000000]!">{t.repoAnalyzingSub}</span>
+          <span className="loading-text">{t.repoAnalyzingSub}</span>
         </p>
       </div>
     </div>
@@ -44,57 +44,11 @@ export function MapCanvas({ busy, progress }) {
   const [flow, setFlow] = useState(null);
 
   const { lanes, nodes: chips } = useMemo(() => buildLayout(data, lang), [data, lang]);
-  const laneColor = useMemo(() => Object.fromEntries(lanes.map((l) => [l.id, l.color])), [lanes]);
-  const hasFocus = relatedIds.size > 0 || categoryNodeIds.size > 0;
-
   const nodes = useMemo(
-    () => [
-      ...lanes.map((lane) => ({
-        id: `lane-${lane.id}`,
-        type: "lane",
-        position: { x: 0, y: lane.top },
-        width: lane.width,
-        height: lane.height,
-        data: lane,
-        selectable: false,
-        draggable: false,
-        focusable: false,
-        zIndex: -1,
-      })),
-      ...chips.map((node) => {
-        const selected = relatedIds.has(node.id) || categoryNodeIds.has(node.id);
-        return {
-          ...node,
-          draggable: false,
-          data: { ...node.data, color: laneColor[node.data.layer] || FALLBACK_COLOR, selected, dimmed: hasFocus && !selected },
-        };
-      }),
-    ],
-    [lanes, chips, laneColor, relatedIds, categoryNodeIds, hasFocus]
+    () => buildFlowNodes({ lanes, chips, relatedIds, categoryNodeIds }),
+    [lanes, chips, relatedIds, categoryNodeIds]
   );
-
-  // Las conexiones se ven siempre al 100% (regla 8); las activas solo engordan.
-  const edges = useMemo(() => {
-    const perTarget = {};
-    const seenLabel = new Set();
-    return (data.edges || []).map((edge) => {
-      const active = relatedIds.has(edge.source) || relatedIds.has(edge.target) || categoryNodeIds.has(edge.source) || categoryNodeIds.has(edge.target);
-      const index = (perTarget[edge.target] = (perTarget[edge.target] ?? -1) + 1);
-      const labelKey = `${edge.target}|${edge.verb}`;
-      const hideLabel = seenLabel.has(labelKey);
-      seenLabel.add(labelKey);
-      return {
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        type: "labeled",
-        animated: active,
-        data: { color: edge.color, verb: edge.verb, labelOffsetY: -14 - index * 18, hideLabel },
-        markerEnd: { type: MarkerType.ArrowClosed, color: edge.color, width: 16, height: 16 },
-        style: { stroke: edge.color, strokeWidth: active ? 2.8 : 1.5, opacity: 1 },
-      };
-    });
-  }, [data.edges, relatedIds, categoryNodeIds]);
+  const edges = useMemo(() => buildFlowEdges(data.edges, { relatedIds, categoryNodeIds }), [data.edges, relatedIds, categoryNodeIds]);
 
   // Nuevo mapa → encuadre completo.
   useEffect(() => {

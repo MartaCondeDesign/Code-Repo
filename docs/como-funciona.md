@@ -19,7 +19,7 @@ flowchart LR
 
 ## 1. La persona pega una URL
 
-En la cabecera se pega la URL de un repositorio de GitHub (o se elige uno de los 25 design systems abiertos del desplegable) y se pulsa **Mapear repositorio**.
+En la cabecera se pega la URL de un repositorio de GitHub (o se elige uno de los 25 design systems abiertos del desplegable) y se pulsa **Mapear repositorio**. Las 4 últimas búsquedas que terminaron bien aparecen arriba del desplegable.
 
 ## 2. Acceso a GitHub
 
@@ -55,12 +55,11 @@ Cada archivo se compara con los contratos de `contracts/`. Un archivo puede acab
 | Bloque | Qué entra | Ejemplos | Contrato | Card en la guía |
 |---|---|---|---|---|
 | **Tokens** | Decisiones de diseño guardadas como datos: color, tipografía, espaciado, radios, sombras, movimiento | `tokens.json`, `*.tokens.json`, `colors.ts`, carpetas `tokens/`, `tokens.css`, `styles.css`, `globals.css`, un CSS con 5 o más variables en `:root`, `tailwind.config.js` | [`detect-tokens.md`](../contracts/detect-tokens.md) | Tokens |
-| **Assets** | Todos los SVG del repositorio, agrupados por carpeta: iconos, logos, ilustraciones | `icons/`, `assets/`, `public/logo.svg` | [`detect-assets.md`](../contracts/detect-assets.md) | Assets |
+| **Assets** | Todos los SVG e imágenes del repositorio, agrupados por carpeta: iconos, logos, ilustraciones, fotos | `icons/`, `assets/`, `public/logo.svg`, `images/hero.png` | [`detect-assets.md`](../contracts/detect-assets.md) | Assets |
 | **Componentes** | Los componentes oficiales de la librería | Lo que exporta el barrel file (`index.ts`) del paquete del design system; si no hay, las carpetas `components/`, `ui/`, `atoms/`… | [`detect-component-inventory.md`](../contracts/detect-component-inventory.md), [`detect-components.md`](../contracts/detect-components.md) | Componentes |
 | **Reglas y documentación** | Lo que explica cómo usar y construir el sistema | `README.md`, `docs/`, `AGENTS.md` + `CLAUDE.md` (fusionados en una sola tarjeta), skills de `.claude/skills/` | [`project-guide-information.md`](../contracts/project-guide-information.md) | Documentación |
 | **Stories** | Variantes y props documentadas de cada componente | `Button.stories.tsx` | [`detect-storybook.md`](../contracts/detect-storybook.md) | — |
-| **Scripts y tooling** | Automatización del propio repositorio | carpetas `scripts/`, `tools/`, `generators/`; `vite.config.js`, `rollup.config.js` | — | — |
-| **Configuración** | Manifiestos y configuración | `package.json`, `tsconfig.json`, `eslint*.json`, `prettier*.json` | — | — |
+| **Calidad y gobernanza** | Cómo se mantiene el sistema, agrupado en hasta 7 tarjetas: CI checks, Evals, Visual & a11y checks, Governance, Lints, Tests y DS automations | `.github/workflows/`, `evals/`, `chromatic.config.json`, `CODEOWNERS`, `.changeset/`, `eslint.config.js`, `.stylelintrc`, `*.test.tsx`, `style-dictionary.config.js`, `*.figma.tsx` | [`detect-quality.md`](../contracts/detect-quality.md) | Calidad y gobernanza |
 
 ### Información que no es un bloque del mapa
 
@@ -82,6 +81,7 @@ Code Repo descarta todo lo que no ayuda a entender el design system:
 
 - **Ruido técnico:** `node_modules`, `dist`, `build`, `coverage`, tests (`__tests__`, `__mocks__`, `e2e`, fixtures), ejemplos y demos.
 - **Documentación que no explica el sistema:** `CHANGELOG`, `LICENSE`, `CODE_OF_CONDUCT`, `.changeset/`, `.github/`.
+- **Configuración genérica:** `package.json`, `tsconfig.json`, `vite.config.js` o scripts que no tratan tokens, iconos, estilos o Figma. Se leen para entender el repositorio, pero no se dibujan ([ADR-0009](adr/0009-solo-lo-que-afecta-al-design-system.md)).
 - **Falsos positivos conocidos:** `IconButton` es un componente, no un icono; un `.module.css` son estilos de un componente, no tokens; `package.json` y `tsconfig` no son tokens; registros de paquetes como `npmjs.com` no son documentación.
 - **Tarjetas sin archivos reales:** si un nodo no apunta a un archivo o carpeta que exista, no se dibuja ([ADR-0003](adr/0003-repositorio-fuente-de-verdad.md)).
 - **Bloques vacíos:** un carril sin tarjetas no se dibuja, y una categoría de librerías sin dependencias reales no aparece en Información.
@@ -96,7 +96,7 @@ Code Repo lee los `import` de cada archivo (también `@import` de CSS y los alia
 | **uses** | Un componente usa estos tokens |
 | **imports** | Un componente importa otro componente |
 | **defines** | Las stories definen las variantes y props de un componente |
-| **reads** | Un script lee configuración o datos |
+| **checks** | Un test, lint o check comprueba esa parte del sistema |
 | **orchestrates** | Un documento o regla orquesta cómo se construye el sistema |
 
 Se dibujan como máximo 60 conexiones, para que el mapa siga siendo legible.
@@ -105,8 +105,8 @@ Se dibujan como máximo 60 conexiones, para que el mapa siga siendo legible.
 
 - **Mapa (centro):** un carril por bloque, con una tarjeta por archivo o carpeta.
 - **Árbol (izquierda):** todos los archivos del repositorio, con buscador literal y filtros por tipo ([ADR-0006](adr/0006-busqueda-literal.md)).
-- **Inspector (derecha):** qué es y para qué sirve el elemento seleccionado, con previsualización y código.
-- **Guía del proyecto (botón flotante):** resumen en lenguaje de diseño, cards de métricas (Componentes, Tokens, Documentación, Assets), sección Información y estructura principal. Pulsar una card ilumina sus tarjetas en el mapa y sus archivos en el árbol.
+- **Inspector (derecha):** qué es y para qué sirve el elemento seleccionado, lenguaje y líneas de código, previsualización de imágenes y SVG, y el código. De los archivos Markdown muestra su título y su primer párrafo.
+- **Guía del proyecto (botón flotante):** resumen en lenguaje de diseño, cards de métricas (Componentes, Tokens, Documentación, Assets, Calidad y gobernanza), sección Información y estructura principal. Pulsar una card ilumina sus tarjetas en el mapa y sus archivos en el árbol.
 
 Las cuatro zonas comparten la misma selección: lo que se elige en una se refleja en las demás ([ADR-0005](adr/0005-seleccion-compartida.md)).
 
@@ -119,10 +119,8 @@ El objetivo es que el mapa muestre **solo lo que afecta al design system**. Así
 | Bloque objetivo | Estado | Detalle |
 |---|---|---|
 | Tokens (JSON y CSS) | Hecho | Archivos de tokens estructurados, hojas globales y CSS con variables en `:root`. |
-| Assets: iconos SVG | Hecho | Todos los SVG agrupados por carpeta. |
-| Assets: imágenes (PNG, JPG, WebP) | Pendiente | Hoy no entran en el carril de Assets; solo se ven en el árbol y en el inspector. |
+| Assets: iconos SVG e imágenes | Hecho | SVG, PNG, JPG, GIF, WebP y AVIF, agrupados por carpeta. |
 | Componentes y librería de componentes | Hecho | Inventario del paquete del design system; librerías externas en Información. |
-| Calidad y gobernanza: tests, lints, checks, evals | Pendiente | No hay un bloque propio. Hoy: las configuraciones de lint en JSON caen en "Configuración", los scripts en "Scripts y tooling", y los workflows de CI (`.github/workflows`), los tests, `CODEOWNERS`, changesets, regresión visual (Chromatic) y evals no se muestran. |
-| Quitar lo que no afecta al DS | Parcial | Los bloques "Scripts y tooling" y "Configuración" muestran archivos como `vite.config.js` o `tsconfig.json`, que no son del design system. |
-
-La propuesta para cerrar estos huecos es un bloque **Calidad y gobernanza** que agrupe cómo se mantiene el sistema (tests de componentes, lints de estilos y tokens, checks de CI, regresión visual, evals de IA, `CODEOWNERS`, changesets y plantillas de PR) y que sustituya a "Scripts y tooling" y "Configuración".
+| Calidad y gobernanza: tests, lints, checks, evals | Hecho | Bloque propio con hasta 7 tarjetas y su card en la guía. |
+| Quitar lo que no afecta al DS | Hecho | `package.json`, `tsconfig.json`, `vite.config.js` y scripts genéricos ya no se dibujan. |
+| Previsualizar PDF y componentes en el inspector | Pendiente | Hoy se previsualizan imágenes y SVG; PDF y componentes muestran solo el código. |

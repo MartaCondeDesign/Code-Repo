@@ -12,10 +12,10 @@ function Link({ href, children }) {
 export function AppFooter({ onStartTour }) {
   const { t, tr } = useI18n();
   return (
-    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t bg-card px-5 py-1.5 text-[11px] text-muted-foreground">
+    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t bg-card px-5 py-1.5 text-caption text-muted-foreground">
       <div className="flex flex-wrap items-center gap-2">
         <span>{t.tagline}</span>
-        <Button variant="link" size="xs" className="h-auto px-0 text-[11px]" onClick={onStartTour}>
+        <Button variant="link" size="xs" className="h-auto px-0 text-caption" onClick={onStartTour}>
           {tr("Cómo empezar", "Getting started")}
         </Button>
       </div>

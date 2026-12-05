@@ -134,7 +134,7 @@ function SearchResult({ path, isFolder, onSelect }) {
       {isFolder ? <FolderIcon className="mt-0.5" /> : <FileKindIcon path={path} className="mt-0.5" />}
       <span className="grid min-w-0">
         <strong className="text-reading truncate font-semibold">{path.split("/").pop()}</strong>
-        <small className="truncate text-[11px] text-muted-foreground">{path}</small>
+        <small className="truncate text-caption text-muted-foreground">{path}</small>
       </span>
     </button>
   );
@@ -292,7 +292,7 @@ export function RepoTree() {
             {results.folders.map((p) => <SearchResult key={`d-${p}`} path={p} isFolder onSelect={pickResult} />)}
             {results.files.map((p) => <SearchResult key={`f-${p}`} path={p} isFolder={false} onSelect={pickResult} />)}
             {results.total > results.folders.length + results.files.length && (
-              <p className="px-3 py-2 text-[11px] text-muted-foreground">
+              <p className="px-3 py-2 text-caption text-muted-foreground">
                 {tr(`Mostrando ${results.folders.length + results.files.length} de ${results.total} resultados…`, `Showing ${results.folders.length + results.files.length} of ${results.total} results…`)}
               </p>
             )}

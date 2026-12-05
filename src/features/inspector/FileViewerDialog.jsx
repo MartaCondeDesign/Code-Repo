@@ -27,7 +27,7 @@ export function FileViewerDialog({ open, onOpenChange, path, content }) {
               <Badge variant="secondary" className="border-secondary-border">{codeLanguage(path)}</Badge>
               <DialogTitle className="truncate font-mono text-sm">{name}</DialogTitle>
             </div>
-            <DialogDescription className="truncate font-mono text-[11px]">{path}</DialogDescription>
+            <DialogDescription className="truncate font-mono text-caption">{path}</DialogDescription>
           </div>
           {content != null && (
             <Button size="sm" onClick={() => downloadText(name, content)}>

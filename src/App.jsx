@@ -17,9 +17,6 @@ import { OnboardingTour } from "@/features/onboarding/OnboardingTour.jsx";
 import { TokenDialog } from "@/features/token/TokenDialog.jsx";
 import { AppFooter } from "@/features/footer/AppFooter.jsx";
 
-// Los divisores cambian el cursor pero no muestran líneas en reposo.
-const quietHandle = "w-1.5 bg-transparent after:w-1.5 hover:bg-accent focus-visible:bg-accent";
-
 function Workspace({ busy, progress }) {
   const { selection, selectedNode } = useMap();
   const { tr } = useI18n();
@@ -29,13 +26,13 @@ function Workspace({ busy, progress }) {
       <ResizablePanel id="tree" defaultSize={340} minSize={240} maxSize={680} className="border-r">
         <RepoTree />
       </ResizablePanel>
-      <ResizableHandle aria-label={tr("Redimensionar árbol del repositorio", "Resize repository tree")} className={quietHandle} />
+      <ResizableHandle aria-label={tr("Redimensionar árbol del repositorio", "Resize repository tree")} />
       <ResizablePanel id="canvas" minSize={320}>
         <MapCanvas busy={busy} progress={progress} />
       </ResizablePanel>
       {inspectorOpen && (
         <>
-          <ResizableHandle aria-label={tr("Redimensionar panel derecho", "Resize right panel")} className={quietHandle} />
+          <ResizableHandle aria-label={tr("Redimensionar panel derecho", "Resize right panel")} />
           <ResizablePanel id="inspector" defaultSize={360} minSize={280} maxSize={680} className="border-l">
             <Inspector />
           </ResizablePanel>

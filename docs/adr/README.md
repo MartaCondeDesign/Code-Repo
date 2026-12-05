@@ -5,7 +5,7 @@ Cada ADR recoge **una decisión** de Code Repo: el contexto, la opción elegida,
 | Tipo de regla | Dónde vive |
 |---|---|
 | Decisiones de arquitectura y producto | `docs/adr/` (esta carpeta) |
-| Especificación visual (canvas, carga, tooltips, inspector, iconos) | [`design.md`](../../design.md) |
+| Reglas visuales | Tokens (`src/index.css`, `src/lib/tokens.js`) y componentes (`src/components/ui/`), protegidos por tests |
 | Clasificación y detección de cada parte del design system | [`contracts/`](../../contracts/) |
 | Cómo funciona el producto, paso a paso | [`docs/como-funciona.md`](../como-funciona.md) |
 | Normas de trabajo para agentes | [`AGENTS.md`](../../AGENTS.md) |
@@ -21,6 +21,8 @@ Cada ADR recoge **una decisión** de Code Repo: el contexto, la opción elegida,
 | [0005](0005-seleccion-compartida.md) | Selección compartida entre árbol, canvas, inspector y guía | Aceptada |
 | [0006](0006-busqueda-literal.md) | Buscador del árbol literal, sin búsqueda semántica | Aceptada |
 | [0007](0007-bilinguismo-es-en.md) | Interfaz solo en español e inglés | Aceptada |
+| [0008](0008-reglas-visuales-en-tokens.md) | Las reglas visuales viven en tokens y componentes, no en documentos | Aceptada |
+| [0009](0009-solo-lo-que-afecta-al-design-system.md) | El mapa solo muestra lo que afecta al design system | Aceptada |
 
 ## Cómo añadir un ADR
 

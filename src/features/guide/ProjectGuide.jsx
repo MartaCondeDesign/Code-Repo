@@ -61,7 +61,7 @@ function MetricCards({ counts }) {
                 aria-pressed={active}
                 onClick={() => setCategory(active ? null : c.id)}
                 className={cn(
-                  "grid gap-0.5 rounded-lg border bg-card p-3 text-left transition-colors hover:border-secondary-border hover:bg-accent/50",
+                  "grid gap-0.5 rounded-lg border bg-card p-3 text-left transition-colors last:odd:col-span-2 hover:border-secondary-border hover:bg-accent/50",
                   active && "border-primary bg-accent"
                 )}
               >
@@ -165,7 +165,7 @@ function Overview({ summary, counts, text, repoUrl }) {
                   </span>
                   <span className="text-xs font-bold tabular-nums">{count}</span>
                 </span>
-                <small className="text-[11px] leading-snug text-muted-foreground">{folderPurpose(name, lang)}</small>
+                <small className="text-caption leading-snug text-muted-foreground">{folderPurpose(name, lang)}</small>
               </button>
             );
           })}
