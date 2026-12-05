@@ -15,7 +15,8 @@ Este repositorio contiene **Code Repo** (anteriormente *Design System Map*), una
 - `src/lib/design-summary.js`: Sección Información de la guía (librerías, documentación oficial, Storybook, monorepo).
 - `src/lib/map-data.js`, `src/lib/file-descriptions.js`, `src/lib/explanations.js`: Textos y descripciones bilingües (incluye lectura de título y primer párrafo de `.md`).
 - `src/lib/demo-map.js`: Mapa de ejemplo mostrado antes de analizar un repositorio.
-- `src/hooks/`: `useLocalStorage` y `useRepoAnalysis` (llamada a `/api/analyze`, token, búsquedas recientes).
+- `src/hooks/`: `useLocalStorage`, `useRepoAnalysis` (llamada a `/api/analyze`, token, búsquedas recientes) y `useRepoFile` (pide a GitHub, desde el navegador, un archivo que el análisis no trajo).
+- `src/lib/component-anatomy.js`: anatomía de un componente (variantes, props) y su story de Storybook, leídas del código sin ejecutarlo.
 - `server/`: Código backend en NodeJS encargado de clonar repositorios externos y ejecutar el mapeo estático de archivos.
 
 ---
@@ -170,6 +171,7 @@ Las reglas del producto están repartidas según su tipo. Antes de cambiar algo,
 | Invariante | Fuente |
 |---|---|
 | No se guarda código, datos de repositorios ni tokens en servidores; el token solo vive en el navegador. | [ADR-0002](docs/adr/0002-privacidad-analisis-efimero.md) |
+| El código del repositorio analizado nunca se ejecuta: los componentes se previsualizan con su Storybook publicado y su anatomía. | [ADR-0010](docs/adr/0010-vista-previa-sin-ejecutar-codigo.md) |
 | Toda tarjeta del canvas está respaldada por archivos reales; cada card de la guía cuenta exactamente las tarjetas de su categoría; máximo 200 por categoría. | [ADR-0003](docs/adr/0003-repositorio-fuente-de-verdad.md) |
 | La detección lee primero el README, después el archivo de reglas de IA y solo después los contratos. | [ADR-0004](docs/adr/0004-deteccion-por-orden-de-lectura.md) |
 | Árbol, canvas, inspector y guía comparten una única selección (`useMap()`). | [ADR-0005](docs/adr/0005-seleccion-compartida.md) |

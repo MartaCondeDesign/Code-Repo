@@ -6,6 +6,7 @@ export function codeLanguage(filePath = "") {
     js: "JavaScript", jsx: "React JSX", ts: "TypeScript", tsx: "React TSX", css: "CSS", scss: "SCSS",
     html: "HTML", json: "JSON", md: "Markdown", mdx: "MDX", yml: "YAML", yaml: "YAML", py: "Python",
     rb: "Ruby", go: "Go", rs: "Rust", java: "Java", sh: "Shell", mjs: "JavaScript", cjs: "JavaScript",
+    vue: "Vue", svelte: "Svelte", svg: "SVG", pdf: "PDF", png: "PNG", jpg: "JPEG", jpeg: "JPEG", gif: "GIF", webp: "WebP", avif: "AVIF",
   })[extension] || "Text";
 }
 

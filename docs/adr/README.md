@@ -23,6 +23,7 @@ Cada ADR recoge **una decisión** de Code Repo: el contexto, la opción elegida,
 | [0007](0007-bilinguismo-es-en.md) | Interfaz solo en español e inglés | Aceptada |
 | [0008](0008-reglas-visuales-en-tokens.md) | Las reglas visuales viven en tokens y componentes, no en documentos | Aceptada |
 | [0009](0009-solo-lo-que-afecta-al-design-system.md) | El mapa solo muestra lo que afecta al design system | Aceptada |
+| [0010](0010-vista-previa-sin-ejecutar-codigo.md) | Vista previa de PDF y componentes sin ejecutar código del repositorio | Aceptada |
 
 ## Cómo añadir un ADR
 

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { CornerDownRight, Download, Maximize2, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -10,8 +10,13 @@ import { parseGithubRepo } from "@/lib/constants.js";
 import { useI18n } from "@/lib/i18n.jsx";
 import { cn } from "@/lib/utils";
 import { useMap } from "@/state/map-store.jsx";
+import { useRepoFile } from "@/hooks/use-repo-file.js";
 import { getExt } from "@/features/tree/file-kind.jsx";
+import { buildDesignSummary } from "@/lib/design-summary.js";
+import { isComponentSource } from "@/lib/component-anatomy.js";
+import { ComponentPreview } from "./ComponentPreview.jsx";
 import { FileViewerDialog, downloadText } from "./FileViewerDialog.jsx";
+import { PdfPreview } from "./PdfPreview.jsx";
 
 /** Convierte **texto** en <strong> sin interpretar HTML. */
 function RichText({ text }) {
@@ -100,22 +105,25 @@ function NodeExplanation({ node, level, setLevel, compact }) {
   );
 }
 
-export function Inspector() {
+export function Inspector({ token }) {
   const { lang, t, tr } = useI18n();
   const { data, selection, selectedNode, selectPath, clearSelection } = useMap();
   const [level, setLevel] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
   const { path, isFolder } = selection;
   const isFile = Boolean(path) && !isFolder && (data.files || []).includes(path);
-  const content = isFile ? data.fileContents?.[path] : null;
+  const content = useRepoFile({ path: isFile ? path : null, fileContents: data.fileContents, repoUrl: data.repoUrl, token });
   const fileName = path.split("/").pop();
 
   useEffect(() => setLevel(0), [selectedNode?.id, path]);
+  const storybookUrl = useMemo(() => buildDesignSummary(data, lang).storybookUrl, [data, lang]);
 
   const layerLabel = selectedNode ? data.layers?.find((l) => l.id === selectedNode.layer)?.label : null;
   const typeLabel = isFile ? tr("Archivo del sistema de diseño", "Design system file") : isFolder ? tr("Carpeta del proyecto", "Project folder") : layerLabel;
   const title = isFile || isFolder ? fileName : selectedNode?.title;
   const lineCount = typeof content === "string" ? content.split("\n").length : null;
+  // PDF e imágenes se ven en su previsualización: no tienen código que mostrar.
+  const binaryPreview = isFile && (getExt(path) === "pdf" || IMAGE_EXT.has(getExt(path)));
 
   return (
     <aside aria-label={tr("Panel de información", "Information panel")} className="relative flex h-full min-w-0 flex-col bg-card">
@@ -139,47 +147,61 @@ export function Inspector() {
         {isFile && (
           <div className="grid gap-section">
             <VisualPreview path={path} content={content} repoUrl={data.repoUrl} />
+            {getExt(path) === "pdf" && <PdfPreview path={path} repoUrl={data.repoUrl} token={token} />}
+            {isComponentSource(path, selectedNode) && (
+              <ComponentPreview
+                path={path}
+                content={content}
+                files={data.files}
+                fileContents={data.fileContents}
+                repoUrl={data.repoUrl}
+                token={token}
+                storybookUrl={storybookUrl}
+              />
+            )}
             <Block label={t.what}>
               <RichText text={getFileExplanation(path, lang, selectedNode, content)} />
             </Block>
-            <div className="grid gap-block">
-              <dl className="grid grid-cols-2 gap-block">
-                <div className="rounded-md border bg-background p-2.5">
-                  <dt className="text-caption text-muted-foreground">{tr("Tipo / Lenguaje", "Type / Language")}</dt>
-                  <dd className="text-sm font-semibold">{codeLanguage(path)}</dd>
-                </div>
-                <div className="rounded-md border bg-background p-2.5">
-                  <dt className="text-caption text-muted-foreground">{tr("Líneas de código", "Code lines")}</dt>
-                  <dd className="text-sm font-semibold tabular-nums">{lineCount ?? "—"}</dd>
-                </div>
-              </dl>
-              <div className="overflow-hidden rounded-lg border bg-background">
-                <div className="flex items-center justify-between gap-2 border-b bg-muted px-3 py-1.5 text-caption text-muted-foreground">
-                  <span>
-                    {codeLanguage(path)} · {lineCount == null ? "—" : `${lineCount} ${tr("líneas", "lines")}`}
-                  </span>
-                  {content != null && (
-                    <span className="flex items-center gap-0.5">
-                      <IconButton label={tr("Descargar archivo", "Download file")} onClick={() => downloadText(fileName, content)}>
-                        <Download />
-                      </IconButton>
-                      <IconButton label={tr("Expandir a pantalla completa", "Expand to fullscreen")} onClick={() => setViewerOpen(true)}>
-                        <Maximize2 />
-                      </IconButton>
+            {!binaryPreview && (
+              <div className="grid gap-block">
+                <dl className="grid grid-cols-2 gap-block">
+                  <div className="rounded-md border bg-background p-2.5">
+                    <dt className="text-caption text-muted-foreground">{tr("Tipo / Lenguaje", "Type / Language")}</dt>
+                    <dd className="text-sm font-semibold">{codeLanguage(path)}</dd>
+                  </div>
+                  <div className="rounded-md border bg-background p-2.5">
+                    <dt className="text-caption text-muted-foreground">{tr("Líneas de código", "Code lines")}</dt>
+                    <dd className="text-sm font-semibold tabular-nums">{lineCount ?? "—"}</dd>
+                  </div>
+                </dl>
+                <div className="overflow-hidden rounded-lg border bg-background">
+                  <div className="flex items-center justify-between gap-2 border-b bg-muted px-3 py-1.5 text-caption text-muted-foreground">
+                    <span>
+                      {codeLanguage(path)} · {lineCount == null ? "—" : `${lineCount} ${tr("líneas", "lines")}`}
                     </span>
+                    {content != null && (
+                      <span className="flex items-center gap-0.5">
+                        <IconButton label={tr("Descargar archivo", "Download file")} onClick={() => downloadText(fileName, content)}>
+                          <Download />
+                        </IconButton>
+                        <IconButton label={tr("Expandir a pantalla completa", "Expand to fullscreen")} onClick={() => setViewerOpen(true)}>
+                          <Maximize2 />
+                        </IconButton>
+                      </span>
+                    )}
+                  </div>
+                  {content != null ? (
+                    <pre className="max-h-80 overflow-auto p-3 text-caption leading-relaxed">
+                      <code>{content}</code>
+                    </pre>
+                  ) : (
+                    <p className="p-3 text-xs text-muted-foreground">
+                      {tr("La vista previa no está disponible para este archivo binario o de gran tamaño.", "Preview is unavailable for this binary or large file.")}
+                    </p>
                   )}
                 </div>
-                {content != null ? (
-                  <pre className="max-h-80 overflow-auto p-3 text-caption leading-relaxed">
-                    <code>{content}</code>
-                  </pre>
-                ) : (
-                  <p className="p-3 text-xs text-muted-foreground">
-                    {tr("La vista previa no está disponible para este archivo binario o de gran tamaño.", "Preview is unavailable for this binary or large file.")}
-                  </p>
-                )}
               </div>
-            </div>
+            )}
           </div>
         )}
 

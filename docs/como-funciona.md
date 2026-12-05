@@ -105,7 +105,7 @@ Se dibujan como máximo 60 conexiones, para que el mapa siga siendo legible.
 
 - **Mapa (centro):** un carril por bloque, con una tarjeta por archivo o carpeta.
 - **Árbol (izquierda):** todos los archivos del repositorio, con buscador literal y filtros por tipo ([ADR-0006](adr/0006-busqueda-literal.md)).
-- **Inspector (derecha):** qué es y para qué sirve el elemento seleccionado, lenguaje y líneas de código, previsualización de imágenes y SVG, y el código. De los archivos Markdown muestra su título y su primer párrafo.
+- **Inspector (derecha):** qué es y para qué sirve el elemento seleccionado, lenguaje y líneas de código, previsualización de imágenes, SVG y PDF, y el código. De un componente muestra su story de Storybook, si el repositorio tiene uno publicado, y su anatomía: variantes (con la de por defecto resaltada) y props, leídas del código sin ejecutarlo. De los archivos Markdown muestra su título y su primer párrafo.
 - **Guía del proyecto (botón flotante):** resumen en lenguaje de diseño, cards de métricas (Componentes, Tokens, Documentación, Assets, Calidad y gobernanza), sección Información y estructura principal. Pulsar una card ilumina sus tarjetas en el mapa y sus archivos en el árbol.
 
 Las cuatro zonas comparten la misma selección: lo que se elige en una se refleja en las demás ([ADR-0005](adr/0005-seleccion-compartida.md)).
@@ -123,4 +123,4 @@ El objetivo es que el mapa muestre **solo lo que afecta al design system**. Así
 | Componentes y librería de componentes | Hecho | Inventario del paquete del design system; librerías externas en Información. |
 | Calidad y gobernanza: tests, lints, checks, evals | Hecho | Bloque propio con hasta 7 tarjetas y su card en la guía. |
 | Quitar lo que no afecta al DS | Hecho | `package.json`, `tsconfig.json`, `vite.config.js` y scripts genéricos ya no se dibujan. |
-| Previsualizar PDF y componentes en el inspector | Pendiente | Hoy se previsualizan imágenes y SVG; PDF y componentes muestran solo el código. |
+| Previsualizar PDF y componentes en el inspector | Hecho | PDF con el visor del navegador; componentes con su story de Storybook (si está publicado) y su anatomía: variantes y props leídas del código ([ADR-0010](adr/0010-vista-previa-sin-ejecutar-codigo.md)). |

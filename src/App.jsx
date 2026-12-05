@@ -17,7 +17,7 @@ import { OnboardingTour } from "@/features/onboarding/OnboardingTour.jsx";
 import { TokenDialog } from "@/features/token/TokenDialog.jsx";
 import { AppFooter } from "@/features/footer/AppFooter.jsx";
 
-function Workspace({ busy, progress }) {
+function Workspace({ busy, progress, token }) {
   const { selection, selectedNode } = useMap();
   const { tr } = useI18n();
   const inspectorOpen = Boolean(selection.path || selectedNode);
@@ -34,7 +34,7 @@ function Workspace({ busy, progress }) {
         <>
           <ResizableHandle aria-label={tr("Redimensionar panel derecho", "Resize right panel")} />
           <ResizablePanel id="inspector" defaultSize={360} minSize={280} maxSize={680} className="border-l">
-            <Inspector />
+            <Inspector token={token} />
           </ResizablePanel>
         </>
       )}
@@ -78,7 +78,7 @@ function Shell() {
         onRequestToken={analysis.requestToken}
       />
 
-      <Workspace busy={analysis.busy} progress={analysis.progress} />
+      <Workspace busy={analysis.busy} progress={analysis.progress} token={analysis.token} />
 
       <ProjectGuide open={guideOpen} onOpenChange={setGuideOpen} repoUrl={data.repoUrl || null} />
 
