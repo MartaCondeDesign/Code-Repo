@@ -2,139 +2,102 @@
 
 ## Objetivo
 
-Detectar las carpetas de assets SVG de un repositorio y representarlas como nodos en el canvas dentro de su propio frame de Assets.
+Mostrar en el carril **Assets** los recursos visuales **de la librería**: iconos, logos, ilustraciones e imágenes que forman parte del design system. Decisión de fondo: [ADR-0012](../docs/adr/0012-assets-solo-de-la-libreria.md).
 
 ---
 
 ## Reglas críticas
 
 ```text
-SVG = ÚNICO FORMATO VÁLIDO DE ASSET
-TS / TSX / JS / JSX / VUE / SVELTE ≠ ASSET — son código, NUNCA assets
-CARPETA = 1 NODO EN EL CANVAS
-ASSETS TIENEN SU PROPIO FRAME — nunca dentro de Tokens ni Components
+ASSET = ARCHIVO VISUAL DE LA LIBRERÍA (.svg .png .jpg .jpeg .gif .webp .avif)
+CÓDIGO (.ts .tsx .js .jsx .vue .svelte) ≠ ASSET, aunque dibuje un icono
+CONTENIDO DE WEBS, APPS, TESTS, EVALS Y STORIES ≠ ASSET
+CARPETA = 1 TARJETA EN EL CANVAS, CON TÍTULO ÚNICO
+ASSETS TIENEN SU PROPIO CARRIL: nunca dentro de Tokens ni Components
 ```
 
 ---
 
-## 1. Formato: SOLO `.svg` — regla absoluta
-
-El único formato válido para un asset es `.svg`. Ningún otro formato cuenta.
+## 1. Qué es un asset
 
 | Archivo | Clasificación |
 |---|---|
-| `arrow.svg` | ASSET ✓ |
-| `icons/check.svg` | ASSET ✓ |
-| `assets/logo.svg` | ASSET ✓ |
-| `Arrow.tsx` | COMPONENTE ✗ — **nunca asset** |
-| `ArrowIcon.tsx` | COMPONENTE ✗ — **nunca asset** |
-| `icons/index.ts` | BARREL / MÓDULO ✗ — **nunca asset** |
-| `Icon.jsx` | COMPONENTE ✗ — **nunca asset** |
-| `icons/types.ts` | TIPOS ✗ — **nunca asset** |
-
-**Los archivos `.ts`, `.tsx`, `.js`, `.jsx`, `.vue`, `.svelte` son código** — componentes, módulos o tipos que pueden referenciar iconos, pero **no son assets en sí mismos**. Excluirlos siempre del conteo de assets.
+| `packages/icons/src/svg/16/arrow.svg` | ASSET ✓ (icono) |
+| `src/logos/brand.svg` | ASSET ✓ (logo) |
+| `illustrations/empty-state.svg` | ASSET ✓ (ilustración) |
+| `public/favicon.svg` | ASSET ✓ |
+| `ArrowIcon.tsx`, `icons/index.ts` | Código ✗ |
+| `IconButton/iconbutton.svg` | ✗ — `IconButton` es un componente |
 
 ---
 
 ## 2. Exclusiones
 
-Se excluyen del conteo de iconos:
+Un archivo **no** es asset si alguna carpeta de su ruta es:
 
-- `IconButton`, `IconButtonActionBar`, etc. → **Componente**, nunca icono.
-- Archivos que contengan en su nombre: `logo`, `brand`, `wordmark`, `illustration`, `marketing`, `artwork`, `banner`, `hero`, `photo`, `screenshot`, `empty-state`, `favicon`, `apple-touch-icon`.
-- Archivos en rutas de `dist/`, `build/`, `output/`.
+| Grupo | Carpetas |
+|---|---|
+| Apps y webs de un monorepo (solo en la raíz) | `apps/`, `docs/`, `website/`, `site/`, `www/` |
+| Contenido de webs | `blog`, `posts`, `news`, `landing`, `marketing`, `screenshots`, `press`, `docs`, `thumbnails`, `previews` |
+| Tests y evals | `tests`, `test`, `__tests__`, `mocks`, `__mocks__`, `fixtures`, `__fixtures__`, `snapshots`, `__snapshots__`, `baselines`, `visual-baseline`, `vibe-tests`, `evals`, `benchmarks`, `e2e` |
+| Material de ejemplo | `stories`, `_story-assets`, `.storybook`, `examples`, `demos`, `samples`, `sandbox`, `playground`, `showcase`, `templates`, `template-assets` |
+| Material de agentes (va a Contexto) | `.claude`, `.agents`, `.cursor`, `skills` |
+| Generado | `node_modules`, `dist`, `build`, `out`, `coverage`, `storybook-static`, `.github`, `.next`, `.turbo` |
 
----
-
-## 3. La carpeta es la unidad, no el archivo
-
-Los SVGs se almacenan dentro de una carpeta. Esa **carpeta** es la unidad que se representa en el canvas, no los archivos individuales.
-
-**Regla de agrupación:**
-- Buscar el primer segmento de la ruta con nombre `icons`, `icon`, `svg`, `iconography`, `vectors` o `glyphs`.
-- Todos los SVGs bajo esa carpeta pertenecen al mismo nodo.
-- Si no hay carpeta con ese nombre, usar la carpeta inmediata que contiene los SVGs.
-
-**Resultado: 1 nodo por carpeta de iconos.**
-
-```
-public/icons/arrow.svg   ┐
-public/icons/check.svg   ├── 1 nodo: title="icons", sub="public/icons"
-public/icons/close.svg   ┘
-```
-
-El nodo tiene:
-- `tag: "icon"`
-- `layer: "icons"`
-- `files[0]` = ruta de la carpeta (ej. `"public/icons"`) — para que el clic en canvas seleccione la carpeta en el árbol
-- `files[1..n]` = rutas de los archivos SVG individuales
+Tampoco son assets los archivos `*.stories.*`, `*.test.*`, `*.spec.*` ni los que empiezan por `mock-`, `fixture-`, `placeholder-` o `dummy-`.
 
 ---
 
-## 4. Frame propio en el canvas
+## 3. Agrupación: una tarjeta por carpeta
 
-Los assets **siempre** aparecen en su propio frame `layer: "icons"` (etiqueta "Assets").
+1. **Colecciones.** Si la ruta tiene una carpeta `icons`, `icon`, `iconography`, `glyphs`, `svg`, `vectors`, `logos`, `brand`, `illustrations`, `pictograms`, `flags` o `emojis`, todos los archivos de debajo forman **una** tarjeta en esa carpeta (`icons/16` e `icons/24` son el mismo set).
+2. **Resto.** La tarjeta es la carpeta que contiene los archivos. Nunca se agrupa en el primer `public/` o `assets/` del camino.
 
 ```
-┌─ Context ────────────────────┐
-│ ...                          │
-└──────────────────────────────┘
-┌─ Tokens ─────────────────────┐
-│ ...                          │
-└──────────────────────────────┘
-┌─ Assets ─────────────────────┐   ← frame exclusivo de assets SVG
-│  [icons/]                    │
-└──────────────────────────────┘
-┌─ Components ─────────────────┐
-│ ...                          │
-└──────────────────────────────┘
+packages/icons/src/svg/16/arrow.svg  ┐
+packages/icons/src/svg/24/arrow.svg  ┘── 1 tarjeta: "icons"
+
+public/images/butter/1.png  ── tarjeta "butter"
+public/images/stone/1.png   ── tarjeta "stone"
+public/favicon.svg          ── tarjeta "public"
 ```
 
-**Nunca** aparecen dentro del frame de Tokens ni del frame de Components.
+La tarjeta tiene `tag: "asset"`, `layer: "icons"`, `files[0]` = la carpeta (para seleccionarla en el árbol) y `files[1..n]` = los archivos.
 
 ---
 
-## 5. Card de Project Guide y comportamiento al hacer clic
+## 4. Títulos únicos
 
-- La card **Assets** en Project Guide muestra el número de **carpetas de assets** (nodos), no el número de archivos SVG.
-- Si todos los SVGs están en una carpeta → la card muestra **1**.
-- Al hacer clic en la card de Assets se producen **dos efectos simultáneos**:
-  1. Se ilumina/selecciona la **card de la carpeta en el canvas**.
-  2. Se ilumina/selecciona la **carpeta en el árbol izquierdo** del repositorio.
+1. El título es el nombre de la carpeta.
+2. Si se repite, se antepone el paquete (`packages/react/…` → `react`) o la carpeta de arriba que no sea genérica (`src`, `public`, `assets`…): `react · assets`, `vue · assets`.
+3. Si aún se repite, se usa la ruta completa.
 
 ---
 
-## 6. Iconos externos vs. assets internos — qué se muestra en Project Guide
+## 5. Card de la guía
 
-```text
-ICONOS EXTERNOS (librerías) → sección Información del Project Guide
-ASSETS INTERNOS (SVGs propios) → card de métrica (nodo en canvas) — NO se mencionan en Información
-```
-
-### Iconos externos (librería de terceros)
-- Detectados via `package.json` o imports: Lucide, Octicons, Heroicons, Tabler, FontAwesome, etc.
-- **Se mencionan en la sección Información** del Project Guide: `Iconos: Lucide`.
-- No generan nodo en el canvas — no hay archivos SVG propios.
-- No suman al conteo de la card de métrica Assets.
-
-### Assets internos (SVGs en el repositorio)
-- Archivos `.svg` detectados en una carpeta del repositorio.
-- **No se mencionan en la sección Información** — ya están representados por la card de métrica y el nodo en el canvas.
-- La card muestra el número de carpetas de assets (normalmente 1).
-
-### Si existen ambos
-- Los iconos externos → sección Información.
-- Los assets internos → card de métrica + nodo en canvas.
-- No mezclar: la sección Información no duplica lo que ya muestra la card.
+- La card **Assets** cuenta exactamente las tarjetas del carril ([ADR-0003](../docs/adr/0003-repositorio-fuente-de-verdad.md)), como máximo 200.
+- Al pulsarla se iluminan esas tarjetas en el canvas y sus carpetas en el árbol.
 
 ---
 
-# Reglas de producto (Code Repo)
+## 6. Iconos externos frente a assets propios
 
-Reglas que vivían en AGENTS.md (antes 33, 34 y 37) y aplican a este contrato:
+| Origen | Dónde aparece |
+|---|---|
+| Librería externa (Lucide, Octicons, Heroicons, Tabler, Material Icons…), detectada en `package.json` o imports | Sección **Información** de la guía. No crea tarjetas. |
+| Archivos propios de la librería | Carril **Assets** y su card. No se repite en Información. |
 
-1. **Carril de Assets.** El canvas tiene un carril dedicado (capa `icons`, etiqueta visible "Assets") con **todos** los `.svg` e imágenes (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`) del repositorio agrupados por carpeta: una tarjeta por carpeta. Se incluyen logos, ilustraciones, iconos, banners y fotos ([ADR-0009](../docs/adr/0009-solo-lo-que-afecta-al-design-system.md)).
-2. **Exclusiones.** Se excluyen los archivos de carpetas de tests (`__tests__`, `__mocks__`, `__fixtures__`, `e2e`), de stories o spec, y los de `node_modules`, `dist`, `build`, `coverage` y `.github`.
-3. **`IconButton` no es un icono.** Es un componente de interfaz. Nunca se clasifica como asset ni como icono, ni él ni sus variantes.
-4. **Card de la guía.** La card "Assets" cuenta exactamente las tarjetas del carril (ver [ADR-0003](../docs/adr/0003-repositorio-fuente-de-verdad.md)). Al pulsarla se iluminan esas tarjetas en el canvas y sus carpetas en el árbol.
-5. **Externos frente a internos.** Las librerías externas de iconos (Lucide, Octicons, Heroicons, Tabler…) se nombran solo en la sección Información de la guía ("Assets: Lucide"). Los SVG propios del repositorio solo cuentan en la card. Nunca se duplica entre las dos secciones.
+Un repositorio sin assets propios no tiene carril Assets.
+
+---
+
+## 7. Casos de prueba
+
+En `server/analyze.test.mjs`:
+
+- **Caso `facebook/astryx`:** el blog, la landing, las apps, los evals, las capturas de `.github`, las stories y las plantillas quedan fuera; solo cuentan `icons`, `logos` e `illustrations` del paquete.
+- **Agrupación:** se hace por la carpeta que contiene los archivos, no por el primer `public/`.
+- **Títulos:** cuando una carpeta se repite, el título lleva contexto.
+- **Tests:** los SVG de tests no cuentan.
+- **`IconButton`:** nunca es un asset.

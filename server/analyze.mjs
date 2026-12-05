@@ -302,7 +302,8 @@ function runAnalysis({ files, fileContents, read, readmeContent, aiRulesContent,
   if (adrs.length > 0) raw.push(adrNode(adrs));
   for (const d of doc.shown) raw.push(docNode(d));
   for (const t of tok.shown) raw.push(tokenNode(t));
-  for (const [dir, svgFiles] of assetFolders.shown) raw.push(assetFolderNode(dir, svgFiles));
+  const assetTitles = assetFolderTitles(assetFolders.shown.map(([dir]) => dir));
+  assetFolders.shown.forEach(([dir, assetFiles], i) => raw.push(assetFolderNode(dir, assetFiles, assetTitles[i])));
   for (const c of comp.shown) raw.push(componentNode(c));
   for (const s of stories) raw.push(storyNode(s, components));
   for (const group of quality) raw.push(qualityNode(group));
@@ -1183,71 +1184,101 @@ function tokenNode(file) {
   };
 }
 
-// Todos los assets visuales: SVG (iconos, logos, ilustraciones) e imágenes.
-// Excluye tests, stories, carpetas generadas e IconButton (es un componente).
+// Assets del design system: iconos, logos, ilustraciones e imágenes de la
+// librería (contracts/detect-assets.md). Quedan fuera las imágenes de contenido
+// de webs (blog, landing), el material de tests, evals y stories, las apps de
+// un monorepo y lo generado. IconButton es un componente, nunca un asset.
 const ASSET_EXT = /\.(svg|png|jpe?g|gif|webp|avif)$/i;
-const NOT_ASSET_DIR = /(^|\/)(node_modules|dist|build|coverage|\.github)\//i;
+// Código generado o de terceros.
+const GENERATED_DIR = /^(node_modules|dist|build|out|coverage|storybook-static|\.github|\.next|\.turbo)$/i;
+// Tests, evals, capturas de referencia y datos de prueba.
+const TEST_DIR = /^(mocks?|__tests__|__mocks__|__fixtures__|__snapshots__|tests?|e2e|fixtures?|snapshots?|baselines?|visual-baselines?|vibe-tests|evals?|benchmarks?)$/i;
+// Material de ejemplo: stories, demos, plantillas y sandboxes.
+const SAMPLE_DIR = /^(_?stor(y|ies)([-_][\w-]+)?|\.storybook|examples?|demos?|samples?|sandbox|playground|showcase|templates?|template-assets)$/i;
+// Material de agentes (skills): va al carril Contexto, no es de la librería.
+const AGENT_DIR = /^(\.claude|\.agents?|\.cursor|skills)$/i;
+// Contenido de webs: no es parte de la librería.
+const CONTENT_DIR = /^(blog|posts?|news|landing|marketing|screenshots?|press|docs|thumbnails?|previews?)$/i;
+// Raíz de aplicaciones y webs de documentación de un monorepo.
+const APP_ROOT = /^(apps|docs|website|site|www)$/i;
 
-function collectAssets(files) {
-  return files.filter((f) => {
-    const lower = f.toLowerCase();
-    if (!ASSET_EXT.test(lower) || NOT_ASSET_DIR.test(lower)) return false;
-    if (/\.(stories?|test|spec)\./i.test(lower)) return false;
-    if (/(^|\/)(__tests__|__mocks__|__fixtures__|e2e)(\/|$)/i.test(lower)) return false;
-    if (/iconbutton/i.test(lower)) return false;
-    return true;
-  });
+export function isDesignSystemAsset(path) {
+  if (!ASSET_EXT.test(path)) return false;
+  const parts = path.split("/");
+  const dirs = parts.slice(0, -1);
+  if (APP_ROOT.test(dirs[0] || "")) return false;
+  if (dirs.some((d) => GENERATED_DIR.test(d) || TEST_DIR.test(d) || SAMPLE_DIR.test(d) || CONTENT_DIR.test(d) || AGENT_DIR.test(d))) return false;
+  const name = parts.at(-1).toLowerCase();
+  if (/\.(stories?|test|spec)\./.test(name)) return false;
+  if (/^(mock|fixture|placeholder|dummy)[-_.]/.test(name)) return false;
+  if (/iconbutton/i.test(path)) return false;
+  return true;
 }
 
-// Group SVG assets by their closest meaningful folder.
-// Anchors on known asset/icon/image folder names; falls back to immediate parent dir.
-function groupAssetsByFolder(svgFiles) {
-  const ASSET_FOLDER = /^(?:assets?|icons?|iconography|images?|svg|vectors?|glyphs?|media|static|public|pictures?|photos?|illustrations?|graphics?)$/i;
+function collectAssets(files) {
+  return files.filter(isDesignSystemAsset);
+}
+
+// Una tarjeta por carpeta. Las colecciones de iconos, logos e ilustraciones se
+// agrupan en su carpeta raíz (icons/16 e icons/24 son un solo set); el resto,
+// en la carpeta que contiene los archivos, no en el primer public/ o assets/.
+const ASSET_SET_DIR = /^(icons?|iconography|glyphs?|svgs?|vectors?|logos?|brand|illustrations?|pictograms?|flags|emojis?)$/i;
+
+export function groupAssetsByFolder(assetFiles) {
   const folderMap = new Map();
-  for (const f of svgFiles) {
-    const parts = f.split("/");
-    let folderPath = "";
-    for (let i = 0; i < parts.length - 1; i++) {
-      if (ASSET_FOLDER.test(parts[i])) {
-        folderPath = parts.slice(0, i + 1).join("/");
-        break;
-      }
-    }
-    if (!folderPath) {
-      folderPath = parts.length > 1 ? parts.slice(0, -1).join("/") : "assets";
-    }
+  for (const f of assetFiles) {
+    const dirs = f.split("/").slice(0, -1);
+    const anchor = dirs.findIndex((d) => ASSET_SET_DIR.test(d));
+    const folderPath = anchor >= 0 ? dirs.slice(0, anchor + 1).join("/") : dirs.join("/") || ".";
     if (!folderMap.has(folderPath)) folderMap.set(folderPath, []);
     folderMap.get(folderPath).push(f);
   }
   return folderMap;
 }
 
-function assetFolderNode(folderPath, assetFiles) {
-  const name = folderPath.split("/").pop() || folderPath;
+// Títulos únicos: el nombre de la carpeta y, si se repite, el paquete o la
+// carpeta de arriba delante ("docsite · images"). Si aún se repite, la ruta.
+const GENERIC_PARENT = /^(src|lib|public|static|assets?|media|images?|res|resources)$/i;
+const MONOREPO_ROOT = /^(packages|libs|modules|apps)$/i;
+
+function assetContext(folderPath) {
+  const dirs = folderPath.split("/");
+  if (MONOREPO_ROOT.test(dirs[0]) && dirs[1] && dirs.length > 2) return dirs[1];
+  for (let i = dirs.length - 2; i >= 0; i--) if (!GENERIC_PARENT.test(dirs[i])) return dirs[i];
+  return dirs.length > 1 ? dirs[dirs.length - 2] : "";
+}
+
+export function assetFolderTitles(folderPaths) {
+  const base = (p) => (p === "." ? "assets" : p.split("/").pop());
+  const count = (list) => list.reduce((m, t) => m.set(t, (m.get(t) || 0) + 1), new Map());
+  let titles = folderPaths.map(base);
+  let seen = count(titles);
+  titles = titles.map((t, i) => {
+    if (seen.get(t) === 1) return t;
+    const ctx = assetContext(folderPaths[i]);
+    return ctx ? `${ctx} · ${t}` : t;
+  });
+  seen = count(titles);
+  return titles.map((t, i) => (seen.get(t) === 1 ? t : folderPaths[i]));
+}
+
+function assetFolderNode(folderPath, assetFiles, title) {
   const svg = assetFiles.filter((f) => /\.svg$/i.test(f)).length;
   const images = assetFiles.length - svg;
   const partsEs = [svg && `${svg} SVG`, images && `${images} ${images === 1 ? "imagen" : "imágenes"}`].filter(Boolean).join(" y ");
   const partsEn = [svg && `${svg} SVG`, images && `${images} ${images === 1 ? "image" : "images"}`].filter(Boolean).join(" and ");
+  const folderFiles = folderPath === "." ? [] : [folderPath];
   return {
     layer: "icons",
-    title: name,
+    title: title || folderPath.split("/").pop() || folderPath,
     sub: folderPath,
     tag: "asset",
-    files: [folderPath, ...assetFiles],
-    what: `Carpeta con ${partsEs} del repositorio.`,
-    what_en: `Folder with ${partsEn} from the repository.`,
-    does: "Contiene recursos visuales (iconos, logos, ilustraciones o imágenes) usados en el producto o el sistema de diseño.",
-    does_en: "Contains visual resources (icons, logos, illustrations or images) used in the product or design system.",
+    files: [...folderFiles, ...assetFiles],
+    what: `Carpeta con ${partsEs} de la librería.`,
+    what_en: `Folder with ${partsEn} from the library.`,
+    does: "Contiene recursos visuales del sistema de diseño: iconos, logos, ilustraciones o imágenes.",
+    does_en: "Contains the design system's visual resources: icons, logos, illustrations or images.",
   };
-}
-
-// Keep old function for backward compatibility with detectIcons return value
-function iconFolderNode(folderPath, svgFiles) {
-  return assetFolderNode(folderPath, svgFiles);
-}
-
-function groupIconsByFolder(iconFiles) {
-  return groupAssetsByFolder(iconFiles);
 }
 
 function describeComponent(name) {

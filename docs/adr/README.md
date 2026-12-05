@@ -25,6 +25,7 @@ Cada ADR recoge **una decisión** de Code Repo: el contexto, la opción elegida,
 | [0009](0009-solo-lo-que-afecta-al-design-system.md) | El mapa solo muestra lo que afecta al design system | Aceptada |
 | [0010](0010-vista-previa-sin-ejecutar-codigo.md) | Vista previa de PDF y componentes sin ejecutar código del repositorio | Aceptada |
 | [0011](0011-carril-contexto.md) | Carril Contexto separado de Docs | Aceptada |
+| [0012](0012-assets-solo-de-la-libreria.md) | Assets: solo los de la librería | Aceptada |
 
 ## Cómo añadir un ADR
 
