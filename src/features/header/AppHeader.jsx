@@ -1,7 +1,7 @@
-import { Network } from "lucide-react";
 import { LANGUAGES, useI18n } from "@/lib/i18n.jsx";
 import { cn } from "@/lib/utils";
 import { ReadingOptions } from "./ReadingOptions.jsx";
+import { CmdBaseMark } from "./CmdBaseMark.jsx";
 import { RepoSearch } from "./RepoSearch.jsx";
 
 function LanguageToggle() {
@@ -33,9 +33,7 @@ export function AppHeader({ repoUrl, onRepoUrlChange, onSubmit, analysis, readin
   return (
     <header className="z-20 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b bg-card/95 px-5 py-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground" aria-hidden="true">
-          <Network className="size-4" />
-        </span>
+        <CmdBaseMark className="size-7 shrink-0" />
         <h1 className="text-base font-bold tracking-tight">{t.title}</h1>
       </div>
 

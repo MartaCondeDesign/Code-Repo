@@ -103,6 +103,9 @@
   --spacing-divider: 24px; /* entre un divisor y el contenido adyacente */
   --spacing-section: 16px; /* entre el texto de una sección y sus bloques */
   --spacing-block: 8px; /* entre bloques adyacentes */
+
+  --color-brand-mark: #000000; /* símbolo de cmdBase (cabecera y favicon): negro puro */
+  --color-brand-mark-foreground: #ffffff; /* trazo del ⌘ sobre el negro */
 }
 
 @theme inline {
