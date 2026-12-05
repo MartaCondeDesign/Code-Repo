@@ -24,23 +24,23 @@ const TOP_LEVEL_BASENAMES = new Set([
 ]);
 
 const LAYER_DEFS = [
-  { id: "rules", label: "Rules & Docs", color: "#a78bfa" },
+  { id: "context", label: "Context", color: "#64748b" },
   { id: "tokens", label: "Tokens", color: "#fbbf24" },
   { id: "icons", label: "Assets", color: "#60a5fa" },
   { id: "components", label: "Components", color: "#34d399" },
   { id: "stories", label: "Stories", color: "#38bdf8" },
-  { id: "scripts", label: "Scripts & Tooling", color: "#f472b6" },
-  { id: "config", label: "Config & Infra", color: "#fb7185" },
+  { id: "docs", label: "Docs", color: "#a78bfa" },
+  { id: "quality", label: "Quality & Governance", color: "#f472b6" },
 ];
 
 const LAYER_SUB = {
-  rules: ["Docs, reglas y skills de IA", "Docs, AI rules & skills"],
+  context: ["Instrucciones y contexto: README, reglas de IA, ADR y skills", "Instructions and context: README, AI rules, ADRs and skills"],
+  docs: ["Documentación del sistema y lo que se publica", "System documentation and what gets published"],
   tokens: ["Valores y definiciones del sistema", "System values and definitions"],
   icons: ["Assets vectoriales y recursos visuales", "Vector assets and visual resources"],
   components: ["Código fuente del design system", "Design system source code"],
   stories: ["Variantes y props visibles", "Visible variants & props"],
-  scripts: ["Automatización y tooling", "Automation & tooling"],
-  config: ["Contratos y configuración", "Contracts & configuration"],
+  quality: ["Tests, lints, checks, evals y gobernanza", "Tests, lints, checks, evals & governance"],
 };
 
 const VERB_COLORS = {
@@ -50,6 +50,8 @@ const VERB_COLORS = {
   reads: "#38bdf8",
   writes: "#f472b6",
   orchestrates: "#fb7185",
+  checks: "#f472b6",
+  documents: "#a78bfa",
 };
 
 const VERB_DEFS_ES = {
@@ -59,6 +61,8 @@ const VERB_DEFS_ES = {
   reads: "El script lee configuración o datos para automatizar.",
   writes: "El script escribe o sincroniza artefactos.",
   orchestrates: "El documento o regla orquesta cómo se construye el sistema.",
+  checks: "Un test, lint o check comprueba esta parte del sistema.",
+  documents: "La documentación explica cómo usar esta parte del sistema.",
 };
 
 const VERB_DEFS_EN = {
@@ -68,6 +72,8 @@ const VERB_DEFS_EN = {
   reads: "The script reads configuration or data to automate.",
   writes: "The script writes or syncs artifacts.",
   orchestrates: "The document or rule orchestrates how the system is built.",
+  checks: "A test, lint or check verifies this part of the system.",
+  documents: "The documentation explains how to use this part of the system.",
 };
 
 const SOURCE_EXT = /\.(tsx?|jsx?|mjs|vue|svelte)$/;
@@ -123,75 +129,200 @@ function readAiRules(repoDir, files) {
   return { path: null, content: "" };
 }
 
-export function analyzeRepo(repoDir, repoName, repoUrl) {
-  const files = [];
-  walk(repoDir, files, "");
+/* ---------------- file reader ---------------- */
+
+// Una sola forma de leer archivos, tanto si el repo está clonado en disco
+// (servidor local) como si llega como mapa ruta→contenido (función serverless).
+function makeReader(repoDir, fileContents) {
+  return (file, maxBytes = 300_000) => {
+    if (fileContents && typeof fileContents[file] === "string") {
+      return fileContents[file].length <= maxBytes ? fileContents[file] : null;
+    }
+    if (!repoDir) return null;
+    try {
+      const full = path.join(repoDir, file);
+      if (fs.statSync(full).size > maxBytes) return null;
+      return fs.readFileSync(full, "utf8");
+    } catch {
+      return null;
+    }
+  };
+}
+
+/* ---------------- workspace / monorepo detection ---------------- */
+// Orden inspirado en monorepo-doctor (detección de workspaces):
+// gestor de paquetes por lockfile → globs de workspaces → orquestadores → paquetes.
+
+function detectPackageManager(fileSet) {
+  if (fileSet.has("pnpm-lock.yaml") || fileSet.has("pnpm-workspace.yaml")) return "pnpm";
+  if (fileSet.has("bun.lockb") || fileSet.has("bun.lock")) return "bun";
+  if (fileSet.has("yarn.lock")) return "yarn";
+  if (fileSet.has("package-lock.json")) return "npm";
+  return "unknown";
+}
+
+function parsePnpmWorkspace(text) {
+  if (!text) return [];
+  const inline = /packages\s*:\s*\[([^\]]*)\]/m.exec(text);
+  if (inline) return inline[1].split(",").map((s) => s.trim().replace(/^['"]|['"]$/g, "")).filter(Boolean);
+  const block = /packages\s*:\s*\n((?:\s*-\s*.+\n?)+)/m.exec(text);
+  if (!block) return [];
+  return block[1].split("\n").map((l) => l.replace(/^\s*-\s*/, "").trim().replace(/^['"]|['"]$/g, "")).filter(Boolean);
+}
+
+function globToRegExp(glob) {
+  const clean = glob.replace(/^\.\//, "").replace(/\/$/, "");
+  let re = "";
+  for (let i = 0; i < clean.length; i++) {
+    const c = clean[i];
+    if (c === "*") {
+      if (clean[i + 1] === "*") { re += ".*"; i++; if (clean[i + 1] === "/") i++; }
+      else re += "[^/]*";
+    } else if ("\\^$+?.()|{}[]".includes(c)) re += `\\${c}`;
+    else re += c;
+  }
+  return new RegExp(`^${re}$`);
+}
+
+const DS_PACKAGE_NAME = /(^|[/@-])(design-system|ds|ui|components?|react|core|primitives?|kit|library)([/-]|$)/i;
+const NON_DS_PACKAGE = /(docs?|site|website|examples?|playground|storybook|e2e|tests?|eslint|config|tsconfig|scripts?|codemods?|icons?|pictograms?|illustrations?|tokens?|themes?|utils?|cli|mcp|registry|shims?|types)(-|$)/i;
+const DS_EXACT = /^(react|ui|components?|design-system|react-components|web-components|core|lib|library|kit)$/i;
+
+function detectWorkspace(files, fileSet, read) {
+  const packageManager = detectPackageManager(fileSet);
+  let globs = parsePnpmWorkspace(read("pnpm-workspace.yaml"));
+  let rootManifest = null;
+  try { rootManifest = JSON.parse(read("package.json") || "null"); } catch { rootManifest = null; }
+  if (!globs.length && rootManifest?.workspaces) {
+    const ws = rootManifest.workspaces;
+    globs = Array.isArray(ws) ? ws : Array.isArray(ws.packages) ? ws.packages : [];
+  }
+  if (!globs.length) {
+    try { globs = JSON.parse(read("lerna.json") || "{}").packages || []; } catch { /* sin lerna */ }
+  }
+
+  const orchestrators = [];
+  if (fileSet.has("nx.json")) orchestrators.push("Nx");
+  if (fileSet.has("turbo.json")) orchestrators.push("Turborepo");
+  if (fileSet.has("lerna.json")) orchestrators.push("Lerna");
+  if (["MODULE.bazel", "WORKSPACE", "WORKSPACE.bazel"].some((f) => fileSet.has(f))) orchestrators.push("Bazel");
+
+  const include = globs.filter((g) => !g.startsWith("!")).map(globToRegExp);
+  const exclude = globs.filter((g) => g.startsWith("!")).map((g) => globToRegExp(g.slice(1)));
+  const packages = [];
+  if (include.length) {
+    for (const file of files) {
+      if (!file.endsWith("/package.json")) continue;
+      if (/(^|\/)(node_modules|dist|build|coverage|\.turbo|\.nx)\//.test(file)) continue;
+      const dir = file.slice(0, -"/package.json".length);
+      if (!include.some((re) => re.test(dir)) || exclude.some((re) => re.test(dir))) continue;
+      let manifest = {};
+      try { manifest = JSON.parse(read(file) || "{}"); } catch { manifest = {}; }
+      packages.push({
+        dir,
+        name: manifest.name || dir.split("/").pop(),
+        private: Boolean(manifest.private),
+        homepage: typeof manifest.homepage === "string" ? manifest.homepage : null,
+        entries: [manifest.source, manifest.module, manifest.main, typeof manifest.exports === "string" ? manifest.exports : manifest.exports?.["."]?.import || manifest.exports?.["."]?.default || manifest.exports?.["."]]
+          .filter((e) => typeof e === "string"),
+      });
+    }
+  }
+
+  // El paquete del design system: nombre típico de librería de UI (no docs, iconos ni tooling).
+  // Gana el nombre exacto ("@x/react", "@x/components") y, a igualdad, el que tiene más archivos de UI.
+  const uiFiles = (dir) => files.filter((f) => f.startsWith(`${dir}/`) && /\.(tsx|jsx|vue|svelte)$/.test(f) && !/\.(stories|test|spec)\./.test(f)).length;
+  const dsCandidates = packages
+    .filter((p) => !NON_DS_PACKAGE.test(p.name.split("/").pop()) && (DS_PACKAGE_NAME.test(p.name) || DS_PACKAGE_NAME.test(p.dir.split("/").pop())))
+    .map((p) => {
+      const last = p.name.split("/").pop().toLowerCase();
+      const exact = DS_EXACT.test(last) || DS_EXACT.test(p.dir.split("/").pop());
+      return { p, score: (exact ? 100_000 : 0) + uiFiles(p.dir) - (p.private ? 50_000 : 0) };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  return {
+    packageManager,
+    orchestrators,
+    globs,
+    packages,
+    designSystemPackage: dsCandidates[0]?.p || null,
+    rootManifest,
+  };
+}
+
+/** Rutas de barrel (index) candidatas dentro de un paquete del workspace, de más a menos probable. */
+function packageBarrels(pkg, fileSet) {
+  const out = [];
+  const add = (p) => { const n = path.posix.normalize(p); if (fileSet.has(n) && !out.includes(n)) out.push(n); };
+  for (const entry of pkg.entries) {
+    const rel = entry.replace(/^\.\//, "");
+    // dist/index.js → src/index.ts (la fuente, no el compilado)
+    const asSource = rel.replace(/^(dist|lib|build|esm|cjs)\//, "src/").replace(/\.(m?js|cjs|d\.ts)$/, "");
+    for (const ext of [".ts", ".tsx", ".js", ".jsx"]) add(`${pkg.dir}/${asSource}${ext}`);
+    add(`${pkg.dir}/${rel}`);
+  }
+  for (const ix of ["src/index.ts", "src/index.tsx", "src/index.js", "src/index.jsx", "index.ts", "index.tsx", "index.js"]) add(`${pkg.dir}/${ix}`);
+  return out;
+}
+
+/* ---------------- shared analysis ---------------- */
+
+const MAX_CATEGORY_NODES = 200;
+
+function capList(list) {
+  return { total: list.length, capped: list.length > MAX_CATEGORY_NODES, shown: list.slice(0, MAX_CATEGORY_NODES) };
+}
+
+function runAnalysis({ files, fileContents, read, readmeContent, aiRulesContent, repoName, repoUrl }) {
   const fileSet = new Set(files);
+  const workspace = detectWorkspace(files, fileSet, read);
 
-  // Step 0: read README.md — primary source of truth
-  const readmeContent = readReadme(repoDir, files);
-
-  // Step 1: read AI rules file (AGENTS.md, CLAUDE.md, .cursorrules, etc.) — secondary context
-  const aiRules = readAiRules(repoDir, files);
-  const aiRulesContent = aiRules.content;
-
-  // Step 2 onwards: heuristic detection via contracts
-  const fileContents = collectFileContents(repoDir, files);
-  // Guarantee README and AI rules file are always in fileContents regardless of budget
-  const readmePath = files.find((f) => /^readme\.mdx?$/i.test(f));
-  if (readmePath && readmeContent && !fileContents[readmePath]) fileContents[readmePath] = readmeContent;
-  if (aiRules.path && aiRulesContent && !fileContents[aiRules.path]) fileContents[aiRules.path] = aiRulesContent;
-
-  const components = collectComponents(files, repoDir);
-  const tokens = files.filter(isTokenFile);
+  const components = collectComponents(files, fileSet, read, workspace);
+  // Contrato detect-tokens: un CSS que define custom properties en :root es fuente de tokens.
+  const tokens = files.filter((f) => isTokenFile(f) || definesCssVariables(f, read));
   const stories = collectStories(files);
-  const scripts = collectScripts(files);
-  const configFiles = files.filter(isConfigFile);
+  const quality = collectQuality(files);
   const docs = collectDocs(files);
   const skills = collectSkills(files);
 
-  const MAX_CATEGORY_NODES = 200;
+  const comp = capList(components);
+  const tok = capList(tokens);
+  const adrs = docs.filter(isAdrFile);
+  const doc = capList(docs.filter((f) => !isRuleFile(f) && !isAdrFile(f)));
 
-  const componentTotal = components.length;
-  const componentsCapped = componentTotal > MAX_CATEGORY_NODES;
-  const displayComponents = componentsCapped ? components.slice(0, MAX_CATEGORY_NODES) : components;
+  const iconAnalysis = detectIcons(files, fileContents, readmeContent, aiRulesContent, workspace);
 
-  const tokenTotal = tokens.length;
-  const tokensCapped = tokenTotal > MAX_CATEGORY_NODES;
-  const displayTokens = tokensCapped ? tokens.slice(0, MAX_CATEGORY_NODES) : tokens;
-
-  const nonRuleDocs = docs.filter((f) => !/^(agenta?|claude)\.md$/i.test(path.basename(f)));
-  const docTotal = nonRuleDocs.length;
-  const docsCapped = docTotal > MAX_CATEGORY_NODES;
-  const displayDocs = docsCapped ? nonRuleDocs.slice(0, MAX_CATEGORY_NODES) : nonRuleDocs;
-
-  const iconAnalysis = detectIcons(files, fileContents, readmeContent, aiRulesContent);
-
-  // Collect ALL SVG files as assets (not restricted to icon-named folders)
-  const allSvgAssets = collectAssets(files);
-  const assetFolderMap = groupAssetsByFolder(allSvgAssets);
-  const assetFolderEntries = [...assetFolderMap.entries()];
-  const assetTotal = assetFolderEntries.length;
-  const assetsCapped = assetTotal > MAX_CATEGORY_NODES;
-  const displayAssetFolders = assetFolderEntries.slice(0, MAX_CATEGORY_NODES);
+  const assetFolders = capList([...groupAssetsByFolder(collectAssets(files)).entries()]);
 
   const raw = [];
   for (const s of skills) raw.push(skillNode(s));
-  const ruleFiles = configFiles.filter((f) => /^(agenta?|claude)\.md$/i.test(path.basename(f)));
+  const ruleFiles = files.filter(isRuleFile);
   if (ruleFiles.length > 0) raw.push(ruleNode(ruleFiles));
-  for (const d of displayDocs) raw.push(docNode(d));
-  for (const t of displayTokens) raw.push(tokenNode(t));
-  for (const [dir, svgFiles] of displayAssetFolders) raw.push(assetFolderNode(dir, svgFiles));
-  for (const c of displayComponents) raw.push(componentNode(c));
+  if (adrs.length > 0) raw.push(adrNode(adrs));
+  for (const d of doc.shown) raw.push(docNode(d));
+  for (const t of tok.shown) raw.push(tokenNode(t));
+  for (const [dir, svgFiles] of assetFolders.shown) raw.push(assetFolderNode(dir, svgFiles));
+  for (const c of comp.shown) raw.push(componentNode(c));
   for (const s of stories) raw.push(storyNode(s, components));
-  for (const s of scripts) raw.push(scriptNode(s));
-  for (const f of configFiles.filter((f) => !/^(agenta?|claude)\.md$/i.test(path.basename(f)))) raw.push(configNode(f));
+  for (const group of quality) raw.push(qualityNode(group));
 
-  const nodes = assignIds(raw);
+  // Regla 37: toda tarjeta debe estar respaldada por archivos reales del árbol.
+  const listed = new Set(files.slice(0, MAX_FILES));
+  const folders = new Set();
+  for (const f of listed) {
+    const parts = f.split("/");
+    for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join("/"));
+  }
+  const backed = raw
+    .map((n) => ({ ...n, files: n.files.filter((f) => listed.has(f) || folders.has(f)) }))
+    .filter((n) => n.files.length > 0);
+
+  const nodes = assignIds(backed);
   const fileToNode = new Map();
   for (const n of nodes) for (const f of n.files) fileToNode.set(f, n);
 
-  const edges = buildEdges(nodes, fileToNode, fileSet, repoDir);
+  const edges = buildEdges(nodes, fileToNode, fileSet, read, readPathAliases(read));
 
   const usedLayerIds = new Set(nodes.map((n) => n.layer));
   const layers = LAYER_DEFS.filter((l) => usedLayerIds.has(l.id)).map((l) => {
@@ -204,20 +335,26 @@ export function analyzeRepo(repoDir, repoName, repoUrl) {
   return {
     repoName,
     repoUrl,
-    files: files.slice(0, 4000),
+    files: files.slice(0, MAX_FILES),
     fileContents,
     layers,
     nodes,
     edges,
-    componentTotal,
-    componentsCapped,
-    tokenTotal,
-    tokensCapped,
-    docTotal,
-    docsCapped,
+    componentTotal: comp.total,
+    componentsCapped: comp.capped,
+    tokenTotal: tok.total,
+    tokensCapped: tok.capped,
+    docTotal: doc.total + (adrs.length > 0 ? 1 : 0),
+    docsCapped: doc.capped,
     iconAnalysis,
-    assetTotal,
-    assetsCapped,
+    assetTotal: assetFolders.total,
+    assetsCapped: assetFolders.capped,
+    workspace: {
+      packageManager: workspace.packageManager,
+      orchestrators: workspace.orchestrators,
+      packages: workspace.packages.length,
+      designSystemPackage: workspace.designSystemPackage?.name || null,
+    },
     verbDefs: {
       es: Object.fromEntries([...verbs].map((v) => [v, VERB_DEFS_ES[v] || v])),
       en: Object.fromEntries([...verbs].map((v) => [v, VERB_DEFS_EN[v] || v])),
@@ -225,96 +362,47 @@ export function analyzeRepo(repoDir, repoName, repoUrl) {
   };
 }
 
-// Serverless variant: accepts pre-fetched file list and contents instead of a local directory.
-export function analyzeFromData(files, fileContents, repoName, repoUrl) {
-  const fileSet = new Set(files);
+const MAX_FILES = 25000;
 
+export function analyzeRepo(repoDir, repoName, repoUrl) {
+  const files = [];
+  walk(repoDir, files, "");
+
+  // Paso 0: README.md — fuente principal de verdad
+  const readmeContent = readReadme(repoDir, files);
+  // Paso 1: archivo de reglas de IA (AGENTS.md, CLAUDE.md, .cursorrules…)
+  const aiRules = readAiRules(repoDir, files);
+
+  // Paso 2 en adelante: contratos heurísticos
+  const fileContents = collectFileContents(repoDir, files);
   const readmePath = files.find((f) => /^readme\.mdx?$/i.test(f));
-  const readmeContent = readmePath ? (fileContents[readmePath] || "") : "";
+  if (readmePath && readmeContent && !fileContents[readmePath]) fileContents[readmePath] = readmeContent;
+  if (aiRules.path && aiRules.content && !fileContents[aiRules.path]) fileContents[aiRules.path] = aiRules.content;
 
-  const aiRulesPath = AI_RULES_PATTERNS.reduce((found, pat) => found || files.find((f) => pat.test(f)), null);
-  const aiRulesContent = aiRulesPath ? (fileContents[aiRulesPath] || "") : "";
-
-  const components = collectComponents(files, null);
-  const tokens = files.filter(isTokenFile);
-  const stories = collectStories(files);
-  const scripts = collectScripts(files);
-  const configFiles = files.filter(isConfigFile);
-  const docs = collectDocs(files);
-  const skills = collectSkills(files);
-
-  const MAX_CATEGORY_NODES = 200;
-
-  const componentTotal = components.length;
-  const componentsCapped = componentTotal > MAX_CATEGORY_NODES;
-  const displayComponents = componentsCapped ? components.slice(0, MAX_CATEGORY_NODES) : components;
-
-  const tokenTotal = tokens.length;
-  const tokensCapped = tokenTotal > MAX_CATEGORY_NODES;
-  const displayTokens = tokensCapped ? tokens.slice(0, MAX_CATEGORY_NODES) : tokens;
-
-  const nonRuleDocs = docs.filter((f) => !/^(agenta?|claude)\.md$/i.test(path.basename(f)));
-  const docTotal = nonRuleDocs.length;
-  const docsCapped = docTotal > MAX_CATEGORY_NODES;
-  const displayDocs = docsCapped ? nonRuleDocs.slice(0, MAX_CATEGORY_NODES) : nonRuleDocs;
-
-  const iconAnalysis = detectIcons(files, fileContents, readmeContent, aiRulesContent);
-
-  const allSvgAssets = collectAssets(files);
-  const assetFolderMap = groupAssetsByFolder(allSvgAssets);
-  const assetFolderEntries = [...assetFolderMap.entries()];
-  const assetTotal = assetFolderEntries.length;
-  const assetsCapped = assetTotal > MAX_CATEGORY_NODES;
-  const displayAssetFolders = assetFolderEntries.slice(0, MAX_CATEGORY_NODES);
-
-  const raw = [];
-  for (const s of skills) raw.push(skillNode(s));
-  const ruleFiles = configFiles.filter((f) => /^(agenta?|claude)\.md$/i.test(path.basename(f)));
-  if (ruleFiles.length > 0) raw.push(ruleNode(ruleFiles));
-  for (const d of displayDocs) raw.push(docNode(d));
-  for (const t of displayTokens) raw.push(tokenNode(t));
-  for (const [dir, svgFiles] of displayAssetFolders) raw.push(assetFolderNode(dir, svgFiles));
-  for (const c of displayComponents) raw.push(componentNode(c));
-  for (const s of stories) raw.push(storyNode(s, components));
-  for (const s of scripts) raw.push(scriptNode(s));
-  for (const f of configFiles.filter((f) => !/^(agenta?|claude)\.md$/i.test(path.basename(f)))) raw.push(configNode(f));
-
-  const nodes = assignIds(raw);
-  const fileToNode = new Map();
-  for (const n of nodes) for (const f of n.files) fileToNode.set(f, n);
-
-  const edges = buildEdges(nodes, fileToNode, fileSet, null, fileContents);
-
-  const usedLayerIds = new Set(nodes.map((n) => n.layer));
-  const layers = LAYER_DEFS.filter((l) => usedLayerIds.has(l.id)).map((l) => {
-    const [subEs, subEn] = LAYER_SUB[l.id];
-    return { id: l.id, label: l.label, color: l.color, sub: subEs, sub_en: subEn };
-  });
-
-  const verbs = new Set(edges.map((e) => e.verb));
-
-  return {
+  return runAnalysis({
+    files,
+    fileContents,
+    read: makeReader(repoDir, null),
+    readmeContent,
+    aiRulesContent: aiRules.content,
     repoName,
     repoUrl,
-    files: files.slice(0, 4000),
+  });
+}
+
+// Variante serverless: recibe la lista de archivos y sus contenidos ya descargados.
+export function analyzeFromData(files, fileContents, repoName, repoUrl) {
+  const readmePath = files.find((f) => /^readme\.mdx?$/i.test(f));
+  const aiRulesPath = AI_RULES_PATTERNS.reduce((found, pat) => found || files.find((f) => pat.test(f)), null);
+  return runAnalysis({
+    files,
     fileContents,
-    layers,
-    nodes,
-    edges,
-    componentTotal,
-    componentsCapped,
-    tokenTotal,
-    tokensCapped,
-    docTotal,
-    docsCapped,
-    iconAnalysis,
-    assetTotal,
-    assetsCapped,
-    verbDefs: {
-      es: Object.fromEntries([...verbs].map((v) => [v, VERB_DEFS_ES[v] || v])),
-      en: Object.fromEntries([...verbs].map((v) => [v, VERB_DEFS_EN[v] || v])),
-    },
-  };
+    read: makeReader(null, fileContents),
+    readmeContent: readmePath ? fileContents[readmePath] || "" : "",
+    aiRulesContent: aiRulesPath ? fileContents[aiRulesPath] || "" : "",
+    repoName,
+    repoUrl,
+  });
 }
 
 const KNOWN_ICON_PACKAGES = [
@@ -398,10 +486,11 @@ function extractDocAndIcons(content, evidenceLabel, externalDocUrl, externalLib)
   return { externalDocUrl, externalLib };
 }
 
-export function detectIcons(files, fileContents, readmeContent = "", aiRulesContent = "") {
+export function detectIcons(files, fileContents, readmeContent = "", aiRulesContent = "", workspace = null) {
   let externalLib = null;
   let externalDocUrl = null;
-  const packageJsonFile = files.find((f) => f.endsWith("package.json"));
+  // package.json raíz (no el primero que aparezca en cualquier subcarpeta)
+  const packageJsonFile = files.includes("package.json") ? "package.json" : files.filter((f) => f.endsWith("/package.json")).sort((a, b) => a.split("/").length - b.split("/").length)[0];
 
   // Step 0: README.md — primary source of truth
   ({ externalDocUrl, externalLib } = extractDocAndIcons(readmeContent, "README.md", externalDocUrl, externalLib));
@@ -429,6 +518,13 @@ export function detectIcons(files, fileContents, readmeContent = "", aiRulesCont
         break;
       }
     }
+  }
+
+  // 1b. Monorepos: homepage del paquete del design system y del resto de paquetes del workspace
+  if (!externalDocUrl && workspace?.packages?.length) {
+    const ordered = [workspace.designSystemPackage, ...workspace.packages].filter(Boolean);
+    const hp = ordered.map((p) => p.homepage).find((u) => u && /^https?:\/\//i.test(u) && !isRejectedDocUrl(u));
+    if (hp) externalDocUrl = hp.replace(/[,.)]+$/, "");
   }
 
   // 2. Scan README / MD files for icon library mentions and external documentation links
@@ -684,7 +780,7 @@ function resolveSourceFile(name, importPath, barrelDir, fileSet) {
   return null;
 }
 
-function parseComponentExports(content, barrelDir, fileSet, repoDir, depth) {
+function parseComponentExports(content, barrelDir, fileSet, read, depth) {
   // Strip type-only export lines before parsing
   const stripped = content.replace(/^\s*export\s+type\s+\{[^}]*\}[^;\n]*[;\n]/gm, "");
   const components = new Map();
@@ -694,84 +790,85 @@ function parseComponentExports(content, barrelDir, fileSet, repoDir, depth) {
   let m;
   while ((m = namedRe.exec(stripped))) {
     const fromPath = m[2];
+    if (!fromPath.startsWith(".")) continue; // re-exports de otros paquetes no son fuente propia
     const names = m[1]
       .split(",")
       .map((n) => n.trim().replace(/.*?\bas\s+/, "").trim())
-      .filter((n) => /^[A-Z][a-zA-Z]/.test(n));
+      .filter((n) => /^[A-Z][a-zA-Z0-9]/.test(n) && !/(Props|Type|Types|Context|Provider|Error|Exception|Schema|Config|Options)$/.test(n));
     for (const name of names) {
       if (!components.has(name)) {
         const src = resolveSourceFile(name, fromPath, barrelDir, fileSet);
-        const fallback = barrelDir ? `${barrelDir}/${fromPath.replace(/^\.\//, "")}` : fromPath;
-        components.set(name, { name, files: [src || fallback] });
+        // Solo cuenta como componente si su fuente es un archivo de UI o la carpeta del componente.
+        if (src && (/\.(tsx|jsx|vue|svelte)$/.test(src) || /\/[A-Z][^/]*\/index\.[tj]sx?$/.test(src))) components.set(name, { name, files: [src] });
       }
     }
   }
 
-  // export * from './path'  — follow one level deep when repoDir provided
-  if (depth > 0 && repoDir) {
+  // export * from './path' — se sigue un nivel
+  if (depth > 0) {
     const wildcardRe = /export\s+\*\s+from\s+['"]([^'"]+)['"]/g;
     while ((m = wildcardRe.exec(stripped))) {
-      const fromPath = m[1];
-      const clean = fromPath.replace(/^\.\//, "");
-      const base = barrelDir ? `${barrelDir}/${clean}` : clean;
-      const normalized = path.posix.normalize(base);
-      let subFile = null;
-      for (const ix of ["index.tsx", "index.ts", "index.jsx", "index.js"]) {
-        if (fileSet.has(`${normalized}/${ix}`)) { subFile = `${normalized}/${ix}`; break; }
-        if (fileSet.has(`${normalized}.ts`)) { subFile = `${normalized}.ts`; break; }
-        if (fileSet.has(`${normalized}.tsx`)) { subFile = `${normalized}.tsx`; break; }
-      }
+      if (!m[1].startsWith(".")) continue;
+      const clean = m[1].replace(/^\.\//, "");
+      const normalized = path.posix.normalize(barrelDir ? `${barrelDir}/${clean}` : clean);
+      const candidates = [
+        `${normalized}/index.tsx`, `${normalized}/index.ts`, `${normalized}/index.jsx`, `${normalized}/index.js`,
+        `${normalized}.tsx`, `${normalized}.ts`, `${normalized}.jsx`, `${normalized}.js`,
+      ];
+      const subFile = candidates.find((c) => fileSet.has(c));
       if (!subFile) continue;
-      try {
-        const stat = fs.statSync(path.join(repoDir, subFile));
-        if (stat.size > 100_000) continue;
-        const subContent = fs.readFileSync(path.join(repoDir, subFile), "utf8");
-        const subDir = subFile.split("/").slice(0, -1).join("/");
-        const subComponents = parseComponentExports(subContent, subDir, fileSet, null, 0);
-        for (const c of subComponents) {
-          if (!components.has(c.name)) components.set(c.name, c);
-        }
-      } catch { /* unreadable */ }
-    }
-  }
-
-  // export const/function/class PascalCase (direct implementations in the barrel)
-  const directRe = /^export\s+(?:const|function|class)\s+([A-Z][a-zA-Z]+)/mg;
-  while ((m = directRe.exec(stripped))) {
-    if (!components.has(m[1])) {
-      const fallback = barrelDir ? `${barrelDir}/index` : "index";
-      components.set(m[1], { name: m[1], files: [fallback] });
+      const subContent = read(subFile, 100_000);
+      if (!subContent) continue;
+      const subDir = subFile.split("/").slice(0, -1).join("/");
+      const isLeaf = !/(^|\/)index\.[tj]sx?$/.test(subFile);
+      if (isLeaf) {
+        // export * from './Button' → el propio archivo es el componente
+        const direct = /^export\s+(?:const|function|class)\s+([A-Z][a-zA-Z0-9]+)/m.exec(subContent);
+        if (direct && !components.has(direct[1])) components.set(direct[1], { name: direct[1], files: [subFile] });
+        continue;
+      }
+      for (const c of parseComponentExports(subContent, subDir, fileSet, read, 0)) {
+        if (!components.has(c.name)) components.set(c.name, c);
+      }
     }
   }
 
   return [...components.values()];
 }
 
-function collectFromBarrel(files, repoDir) {
-  const fileSet = new Set(files);
-  const candidates = findBarrelCandidates(files);
+function collectFromBarrel(files, fileSet, read, workspace) {
+  // En monorepos se mira primero el punto de entrada del paquete del design system.
+  const dsBarrels = workspace?.designSystemPackage ? packageBarrels(workspace.designSystemPackage, fileSet) : [];
+  const otherBarrels = (workspace?.packages || [])
+    .filter((p) => p !== workspace.designSystemPackage)
+    .flatMap((p) => packageBarrels(p, fileSet).slice(0, 1));
+  const candidates = [...new Set([...dsBarrels, ...findBarrelCandidates(files).slice(0, 12), ...otherBarrels.slice(0, 12)])];
+
   let best = [];
-
-  for (const barrelPath of candidates.slice(0, 12)) {
-    try {
-      const stat = fs.statSync(path.join(repoDir, barrelPath));
-      if (stat.size > 300_000) continue;
-      const content = fs.readFileSync(path.join(repoDir, barrelPath), "utf8");
-      const barrelDir = barrelPath.split("/").slice(0, -1).join("/");
-      const result = parseComponentExports(content, barrelDir, fileSet, repoDir, 1);
-      if (result.length > best.length) best = result;
-    } catch { /* skip */ }
+  for (const barrelPath of candidates.slice(0, 30)) {
+    const content = read(barrelPath, 300_000);
+    if (!content) continue;
+    const barrelDir = barrelPath.split("/").slice(0, -1).join("/");
+    const result = parseComponentExports(content, barrelDir, fileSet, read, 1);
+    if (result.length > best.length) best = result;
+    // El barrel del paquete DS gana si ya expone un inventario razonable.
+    if (dsBarrels.includes(barrelPath) && result.length >= 3) break;
   }
-
   return best.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /* ---- Directory-scan fallback ---- */
 
+const COMPONENT_DIR = /(^|\/)(components?|ui|atoms|molecules|organisms|primitives|elements|widgets)\//i;
+const ROUTE_FILE = /^(page|layout|route|loading|error|not-found|template|default|middleware|head|global-error)\./i;
+
 function collectFromDirectories(files) {
   const cands = files.filter(
     (f) =>
       SOURCE_EXT.test(f) &&
+      !/(^|\/)[._([][^/]*\//.test(f) && // carpetas ocultas, privadas (_x) o de rutas ((x), [x])
+      !ROUTE_FILE.test(path.basename(f)) &&
+      (COMPONENT_DIR.test(f) || /^[A-Z][A-Za-z0-9]+\.(tsx|jsx|vue|svelte)$/.test(path.basename(f))) &&
       !/\.(stories?|test|spec)\./.test(f) &&
       !/(^|\/)(__tests__|__mocks__|__testfixtures__|__fixtures__|e2e|examples?|transforms?)(\/|$)/i.test(f) &&
       !/(^|\/)\.storybook/i.test(f) &&
@@ -788,13 +885,11 @@ function collectFromDirectories(files) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function collectComponents(files, repoDir) {
-  // Priority 1: barrel / entry-point based inventory (most accurate)
-  if (repoDir) {
-    const barrelResult = collectFromBarrel(files, repoDir);
-    if (barrelResult.length >= 3) return barrelResult;
-  }
-  // Priority 2: directory scanning (fallback for repos without clear barrel)
+function collectComponents(files, fileSet, read, workspace) {
+  // Prioridad 1: inventario por barrel / entry point (contrato detect-component-inventory.md)
+  const barrelResult = collectFromBarrel(files, fileSet, read, workspace);
+  if (barrelResult.length >= 3) return barrelResult;
+  // Prioridad 2: escaneo de carpetas (repos sin barrel claro)
   return collectFromDirectories(files);
 }
 
@@ -809,10 +904,42 @@ function compRoot(relPath) {
   return { key: "file:" + base, name: base };
 }
 
+// Regla 38: hojas de estilo globales del DS cuentan como tokens/estilos.
+const GLOBAL_STYLE_FILE = /^(styles?|globals?|base|tokens?|variables?|theme|design-tokens)\.(css|scss|sass|less)$/i;
+const TOKEN_BASENAME = /^(design-)?(tokens?|variables?|primitives?|semantic|foundations?|themes?|palette|colou?rs?|typography|spacing|shadows?|radii|radius|elevation|breakpoints?|sizes?|motion)([.-][\w.-]*)?$/i;
+const TOKEN_DIR = /(^|\/)(design-)?tokens?\//; // en minúsculas: "Token/" es la carpeta de un componente
+
+function definesCssVariables(f, read) {
+  if (!/\.(css|scss|sass|less)$/i.test(f) || /\.module\./i.test(f)) return false;
+  if (NOT_SOURCE_DIR.test(f)) return false;
+  const content = read(f, 300_000);
+  if (!content) return false;
+  const root = /(?::root|\[data-theme[^\]]*\]|\.theme-[\w-]+)\s*\{([^}]*)\}/g;
+  let count = 0;
+  let m;
+  while ((m = root.exec(content))) count += (m[1].match(/--[\w-]+\s*:/g) || []).length;
+  return count >= 5;
+}
+
+const NOT_SOURCE_DIR = /(^|\/)(node_modules|dist|build|coverage|__tests__|__mocks__|__fixtures__|fixtures?|e2e|examples?|demos?|sandbox|playground|\.storybook)\//i;
+
 function isTokenFile(f) {
-  if (!(CSS_EXT.test(f) || /\.(json|ts|js)$/.test(f))) return false;
-  if (f.includes("stories") || f.includes("node_modules") || f.includes("dist") || f.includes("build")) return false;
-  return /(variables|tokens|design-tokens|theme|tailwind|primitives|semantic|foundation|styles?|global|base)/i.test(f);
+  if (NOT_SOURCE_DIR.test(f)) return false;
+  if (/\.(stories?|test|spec)\./i.test(f)) return false;
+  const base = path.basename(f);
+  if (/\.tokens\.json5?$/i.test(base)) return true;
+  if (/^tailwind\.config\.(c|m)?[jt]s$/i.test(base)) return true;
+  const stem = base.replace(/\.[^.]+$/, "");
+  if (/^[A-Z]/.test(stem) && !TOKEN_DIR.test(f)) return false; // PascalCase = componente (Token.tsx, Theme.docs.json)
+  if (/\.(css|scss|sass|less)$/i.test(base)) {
+    if (/\.module\./i.test(base)) return false; // estilos de componente, no tokens
+    return GLOBAL_STYLE_FILE.test(base) || TOKEN_BASENAME.test(stem) || TOKEN_DIR.test(f);
+  }
+  if (/\.(json|json5|ya?ml|[cm]?[jt]s)$/i.test(base)) {
+    if (/^(package|tsconfig|jsconfig)/i.test(base)) return false;
+    return TOKEN_BASENAME.test(stem) || (TOKEN_DIR.test(f) && !/\.(d\.ts)$/.test(base));
+  }
+  return false;
 }
 
 function collectStories(files) {
@@ -822,29 +949,144 @@ function collectStories(files) {
   );
 }
 
-function collectScripts(files) {
-  const inScriptsDir = files.filter((f) => /(^|\/)(scripts|tools|automation|bin|tasks|generators)\//.test(f));
-  const rootScripts = files.filter((f) => /\.(mjs|cjs)$/.test(f) && !f.includes("/"));
-  const buildTools = files.filter((f) =>
-    /(^|\/)(vite|rollup|webpack|tsup|gulp|esbuild|nx|turbo)[^/]*\.(config\.)?[jt]s$/.test(f)
-  );
-  const unique = new Map();
-  for (const f of [...inScriptsDir, ...rootScripts, ...buildTools]) unique.set(f, f);
-  return [...unique.values()].sort((a, b) => a.localeCompare(b)).slice(0, 8);
+/* ---------------- calidad y gobernanza ---------------- */
+// Cómo se mantiene el sistema: checks de CI, evals, regresión visual,
+// gobernanza, lints, tests y automatizaciones propias del design system.
+// Cada archivo cae en el primer grupo que coincide (el orden importa).
+
+const QUALITY_SKIP = /(^|\/)(node_modules|dist|build|coverage|__fixtures__|fixtures?|examples?)\//i;
+const CODE_EXT = /\.[cm]?[jt]sx?$/i;
+
+const QUALITY_GROUPS = [
+  {
+    id: "ci",
+    title: "CI checks",
+    match: (f, base) =>
+      /^\.github\/workflows\/[^/]+\.ya?ml$/i.test(f) ||
+      /^(\.gitlab-ci\.ya?ml|\.circleci\/config\.ya?ml|azure-pipelines\.ya?ml|bitbucket-pipelines\.ya?ml|Jenkinsfile)$/i.test(f),
+    what: ["Checks automáticos que se ejecutan en cada cambio (integración continua).", "Automatic checks that run on every change (continuous integration)."],
+    does: ["Impiden que entre un cambio que rompe la build, los tests o los lints del sistema.", "Stop changes that break the system's build, tests or lints from getting in."],
+  },
+  {
+    id: "evals",
+    title: "Evals",
+    match: (f, base) => /(^|\/)evals?\//i.test(f) || /\.evals?\.([cm]?[jt]sx?|ya?ml|json)$/i.test(base) || /^promptfooconfig\.ya?ml$/i.test(base),
+    what: ["Evaluaciones que miden la calidad de respuestas o resultados generados con IA.", "Evaluations measuring the quality of AI-generated answers or results."],
+    does: ["Comprueban que los agentes y prompts del sistema siguen respondiendo bien tras cada cambio.", "Check that the system's agents and prompts keep answering well after every change."],
+  },
+  {
+    id: "visual",
+    title: "Visual & a11y checks",
+    match: (f, base) =>
+      /^(chromatic\.config\.json|\.percy\.ya?ml|backstop\.json|lostpixel\.config\.[cm]?[jt]s|\.loki(rc)?(\.[\w.]+)?|\.?lighthouserc(\.[\w.]+)?|\.pa11yci(\.[\w.]+)?)$/i.test(base) ||
+      /(^|\/)\.storybook\/test-runner\.[cm]?[jt]s$/i.test(f) ||
+      /\.(a11y|visual)\.(test|spec)\.[cm]?[jt]sx?$/i.test(base),
+    what: ["Pruebas de regresión visual y accesibilidad de los componentes.", "Visual regression and accessibility tests for components."],
+    does: ["Detectan cambios visuales no deseados y problemas de accesibilidad antes de publicar.", "Catch unwanted visual changes and accessibility issues before release."],
+  },
+  {
+    id: "governance",
+    title: "Governance",
+    match: (f, base) =>
+      /^CODEOWNERS$/.test(base) ||
+      /^\.changeset\/config\.json$/i.test(f) ||
+      /^\.github\/(pull_request_template\.md|PULL_REQUEST_TEMPLATE\/.+|ISSUE_TEMPLATE\/.+|dependabot\.ya?ml|renovate\.json5?)$/i.test(f) ||
+      /^(renovate\.json5?|\.renovaterc(\.json)?|dangerfile\.[cm]?[jt]s|lefthook\.ya?ml|\.lintstagedrc(\.[\w.]+)?|lint-staged\.config\.[cm]?[jt]s|\.releaserc(\.[\w.]+)?|release-please-config\.json)$/i.test(base) ||
+      /^\.husky\/[^/_][^/]*$/.test(f),
+    what: ["Reglas de gobernanza: quién revisa qué, cómo se versiona y cómo se publican los cambios.", "Governance rules: who reviews what, how versions are bumped and how changes are released."],
+    does: ["Asegura que cada cambio del sistema pasa por las personas y los pasos acordados.", "Ensures every change to the system goes through the agreed people and steps."],
+  },
+  {
+    id: "lint",
+    title: "Lints",
+    match: (f, base) =>
+      /^(\.?eslint(rc)?(\.[\w.]+)?|eslint\.config\.[cm]?[jt]s|\.?stylelint(rc)?(\.[\w.]+)?|stylelint\.config\.[cm]?[jt]s|\.prettierrc(\.[\w.]+)?|prettier\.config\.[cm]?[jt]s|biome\.jsonc?|\.?commitlint(rc)?(\.[\w.]+)?|commitlint\.config\.[cm]?[jt]s|\.markdownlint(-cli2)?(\.[\w.]+)?|\.?oxlintrc(\.json)?)$/i.test(base),
+    what: ["Reglas automáticas de estilo y calidad para código, estilos, tokens y mensajes.", "Automatic style and quality rules for code, styles, tokens and messages."],
+    does: ["Señalan errores y usos incorrectos del sistema mientras se escribe el código.", "Flag mistakes and incorrect uses of the system while code is written."],
+  },
+  {
+    id: "tests",
+    title: "Tests",
+    match: (f, base) =>
+      /^(vitest|jest|playwright|cypress|karma)\.config\.[cm]?[jt]s$|^(vitest\.workspace|jest\.config)\.(json|[cm]?[jt]s)$/i.test(base) ||
+      (CODE_EXT.test(base) && (/\.(test|spec)\.[cm]?[jt]sx?$/i.test(base) || /(^|\/)(__tests__|e2e)\//i.test(f))),
+    what: ["Tests automáticos que comprueban que los componentes y utilidades funcionan.", "Automated tests checking that components and utilities work."],
+    does: ["Protegen el comportamiento del sistema: si algo se rompe, el test falla.", "Protect the system's behavior: if something breaks, the test fails."],
+  },
+  {
+    id: "automation",
+    title: "DS automations",
+    match: (f, base) =>
+      /^(style-dictionary|sd)\.config\.[\w.]+$/i.test(base) ||
+      /^figma\.config\.json$/i.test(base) ||
+      /\.figma\.[cm]?[jt]sx?$/i.test(base) ||
+      (/(^|\/)(scripts|tools|generators|automation|bin|tasks)\//i.test(f) && /token|icon|svg|figma|theme|colou?r|font|sprite|style|palette/i.test(f)),
+    what: ["Automatizaciones propias del design system: generación de tokens, iconos o sincronización con Figma.", "Design-system automations: token or icon generation, or Figma sync."],
+    does: ["Mantienen sincronizados diseño y código sin pasos manuales.", "Keep design and code in sync without manual steps."],
+  },
+];
+
+const MAX_QUALITY_FILES = 200;
+
+function collectQuality(files) {
+  const groups = new Map(QUALITY_GROUPS.map((g) => [g.id, []]));
+  for (const f of files) {
+    if (QUALITY_SKIP.test(f)) continue;
+    const base = path.basename(f);
+    const group = QUALITY_GROUPS.find((g) => g.match(f, base));
+    if (group) groups.get(group.id).push(f);
+  }
+  return QUALITY_GROUPS
+    .map((g) => ({ ...g, files: groups.get(g.id).sort((a, b) => a.localeCompare(b)) }))
+    .filter((g) => g.files.length > 0);
 }
 
-function isConfigFile(f) {
-  const base = path.basename(f);
-  if (/^agenta?\.md$/i.test(base) || /^claude\.md$/i.test(base)) return true;
-  if (/(^|\/)package\.json$/.test(f)) return true;
-  return /(^|\/)(tsconfig|jsconfig|astro|next|nuxt|tailwind|postcss|prettier|eslint)[^/]*\.json$/.test(f);
+function qualityNode(group) {
+  const n = group.files.length;
+  return {
+    layer: "quality",
+    title: group.title,
+    sub: [`${n} ${n === 1 ? "archivo" : "archivos"}`, `${n} ${n === 1 ? "file" : "files"}`],
+    tag: "quality",
+    kind: group.id,
+    files: group.files.slice(0, MAX_QUALITY_FILES),
+    what: group.what[0],
+    what_en: group.what[1],
+    does: group.does[0],
+    does_en: group.does[1],
+  };
 }
+
+const DOC_NOISE = /(^|\/)(changelog|license|licence|code_of_conduct|security|notice|authors|history)(\.[\w-]+)?\.mdx?$|(^|\/)(\.changeset|\.github|node_modules|__tests__|__fixtures__|fixtures?)\//i;
+const DOC_NAMES = /^(readme|discovery|contributing|architecture|guidelines?|design|principles|conventions)\.mdx?$/i;
 
 function collectDocs(files) {
-  const md = files.filter((f) => /\.(md|mdx)$/.test(f) && !/\.claude\//.test(f));
-  const docs = md.filter((f) => /(^|\/)docs?\//.test(f) || /^(readme|discovery)\.md$/i.test(path.basename(f)));
-  const extra = md.filter((f) => !docs.includes(f) && !/(^|\/)docs?\//.test(f) && !/^(readme|discovery)\.md$/i.test(path.basename(f)));
-  return cap([...docs, ...extra], 6);
+  return files.filter((f) => {
+    if (!/\.mdx?$/i.test(f) || /\.claude\//.test(f) || DOC_NOISE.test(f)) return false;
+    if (/\.stories\.mdx$/i.test(f)) return false;
+    return /(^|\/)docs?\//i.test(f) || DOC_NAMES.test(path.basename(f)) || !f.includes("/");
+  }).sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b));
+}
+
+/* Contexto: lo que una persona o un agente lee antes de tocar el sistema. */
+const AI_RULE_FILE = /(^|\/)(agents?|claude|gemini|codex|ai_rules)\.md$|(^|\/)\.(cursorrules|windsurfrules|clinerules)$|(^|\/)\.github\/copilot-instructions\.md$|(^|\/)\.cursor\/rules\/[^/]+\.mdc$/i;
+const ADR_DIR = /(^|\/)(adrs?|decisions|architecture-decisions)\//i;
+const CONTEXT_DOC = /^(readme|contributing|conventions|guidelines?|principles|rules|glossary|glosario|prop-map|naming|accessibility|accesibilidad|a11y|audit|auditoria|auditoría)\.mdx?$/i;
+
+export function isRuleFile(f) {
+  return AI_RULE_FILE.test(f) && !/(^|\/)(node_modules|dist|build)\//.test(f);
+}
+
+export function isAdrFile(f) {
+  return ADR_DIR.test(f) && /\.mdx?$/i.test(f) && !/(^|\/)(readme|index|template)\.mdx?$/i.test(f);
+}
+
+/** README raíz y documentos de reglas (prop-map, accesibilidad, auditoría…) van a Contexto; el resto, a Docs. */
+export function isContextDoc(f) {
+  const base = path.basename(f);
+  if (!f.includes("/") && /^readme\.mdx?$/i.test(base)) return true;
+  if (/^readme\.mdx?$/i.test(base)) return false;
+  return CONTEXT_DOC.test(base);
 }
 
 function collectSkills(files) {
@@ -868,7 +1110,7 @@ function skillNode(file) {
   const dir = path.posix.dirname(file).split("/");
   const name = dir[dir.length - 1];
   return {
-    layer: "rules",
+    layer: "context",
     title: name,
     sub: ".claude/skills",
     tag: "skill",
@@ -881,9 +1123,10 @@ function skillNode(file) {
 }
 
 function ruleNode(matchingFiles) {
-  const titles = matchingFiles.map(f => baseName(f).toUpperCase()).join(" & ");
+  // Un título por tipo de archivo (AGENTS, CLAUDE, .CURSORRULES…), aunque haya uno por paquete.
+  const titles = [...new Set(matchingFiles.map((f) => (baseName(f) || path.basename(f)).toUpperCase()))].join(" & ");
   return {
-    layer: "rules",
+    layer: "context",
     title: titles,
     sub: "rules · source of truth",
     tag: "rule",
@@ -895,9 +1138,26 @@ function ruleNode(matchingFiles) {
   };
 }
 
-function docNode(file) {
+function adrNode(files) {
+  const dir = dirName(files[0]);
+  const n = files.length;
   return {
-    layer: "rules",
+    layer: "context",
+    title: "ADR",
+    sub: [`${dir} · ${n} ${n === 1 ? "decisión" : "decisiones"}`, `${dir} · ${n} ${n === 1 ? "decision" : "decisions"}`],
+    tag: "doc",
+    files,
+    what: "Registro de decisiones de arquitectura y producto: qué se decidió, por qué y qué se descartó.",
+    what_en: "Architecture and product decision records: what was decided, why and what was ruled out.",
+    does: "Da el porqué de las reglas: cualquier persona o agente lo consulta antes de cambiar algo de fondo.",
+    does_en: "Gives the reason behind the rules: anyone, person or agent, checks it before changing anything fundamental.",
+  };
+}
+
+function docNode(file) {
+  const context = isContextDoc(file);
+  return {
+    layer: context ? "context" : "docs",
     title: baseName(file),
     sub: dirName(file),
     tag: "doc",
@@ -923,12 +1183,15 @@ function tokenNode(file) {
   };
 }
 
-// Collect ALL SVG files from the repo as visual assets.
-// Excludes test/spec/story files and IconButton (a UI component, not an asset).
+// Todos los assets visuales: SVG (iconos, logos, ilustraciones) e imágenes.
+// Excluye tests, stories, carpetas generadas e IconButton (es un componente).
+const ASSET_EXT = /\.(svg|png|jpe?g|gif|webp|avif)$/i;
+const NOT_ASSET_DIR = /(^|\/)(node_modules|dist|build|coverage|\.github)\//i;
+
 function collectAssets(files) {
   return files.filter((f) => {
     const lower = f.toLowerCase();
-    if (!lower.endsWith(".svg")) return false;
+    if (!ASSET_EXT.test(lower) || NOT_ASSET_DIR.test(lower)) return false;
     if (/\.(stories?|test|spec)\./i.test(lower)) return false;
     if (/(^|\/)(__tests__|__mocks__|__fixtures__|e2e)(\/|$)/i.test(lower)) return false;
     if (/iconbutton/i.test(lower)) return false;
@@ -959,18 +1222,22 @@ function groupAssetsByFolder(svgFiles) {
   return folderMap;
 }
 
-function assetFolderNode(folderPath, svgFiles) {
+function assetFolderNode(folderPath, assetFiles) {
   const name = folderPath.split("/").pop() || folderPath;
+  const svg = assetFiles.filter((f) => /\.svg$/i.test(f)).length;
+  const images = assetFiles.length - svg;
+  const partsEs = [svg && `${svg} SVG`, images && `${images} ${images === 1 ? "imagen" : "imágenes"}`].filter(Boolean).join(" y ");
+  const partsEn = [svg && `${svg} SVG`, images && `${images} ${images === 1 ? "image" : "images"}`].filter(Boolean).join(" and ");
   return {
     layer: "icons",
     title: name,
     sub: folderPath,
     tag: "asset",
-    files: [folderPath, ...svgFiles],
-    what: `Carpeta con ${svgFiles.length} archivos SVG del repositorio.`,
-    what_en: `Folder with ${svgFiles.length} SVG files from the repository.`,
-    does: "Contiene activos visuales vectoriales usados en el producto o el sistema de diseño.",
-    does_en: "Contains vector visual assets used in the product or design system.",
+    files: [folderPath, ...assetFiles],
+    what: `Carpeta con ${partsEs} del repositorio.`,
+    what_en: `Folder with ${partsEn} from the repository.`,
+    does: "Contiene recursos visuales (iconos, logos, ilustraciones o imágenes) usados en el producto o el sistema de diseño.",
+    does_en: "Contains visual resources (icons, logos, illustrations or images) used in the product or design system.",
   };
 }
 
@@ -1049,86 +1316,59 @@ function storyNode(file, components) {
   };
 }
 
-function scriptNode(file) {
-  return {
-    layer: "scripts",
-    title: baseName(file),
-    sub: dirName(file),
-    tag: "tool",
-    files: [file],
-    what: "Script de automatización o configuración de build.",
-    what_en: "Automation or build configuration script.",
-    does: "Automatiza tareas de generación, sync o verificación del sistema.",
-    does_en: "Automates generation, sync or verification tasks for the system.",
-  };
-}
-
-function configNode(file) {
-  return {
-    layer: "config",
-    title: baseName(file),
-    sub: dirName(file),
-    tag: "config",
-    files: [file],
-    what: "Archivo de configuración que define el contrato del paquete.",
-    what_en: "Configuration file defining the package contract.",
-    does: "Declara dependencias, scripts y ajustes del proyecto.",
-    does_en: "Declares dependencies, scripts and project settings.",
-  };
-}
-
 /* ---------------- edges ---------------- */
 
-function buildEdges(nodes, fileToNode, fileSet, repoDir, fileContents) {
+// Alias de importación (tsconfig/jsconfig "paths"), p. ej. "@/*" → "src/*".
+function readPathAliases(read) {
+  const aliases = [];
+  for (const file of ["tsconfig.json", "jsconfig.json", "tsconfig.base.json"]) {
+    const text = read(file, 200_000);
+    if (!text) continue;
+    try {
+      const json = JSON.parse(text.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1"));
+      const base = (json.compilerOptions?.baseUrl || ".").replace(/^\.\/?/, "");
+      for (const [key, targets] of Object.entries(json.compilerOptions?.paths || {})) {
+        const target = Array.isArray(targets) ? targets[0] : null;
+        if (!target || !key.endsWith("/*") || !target.endsWith("/*")) continue;
+        aliases.push({ prefix: key.slice(0, -1), to: path.posix.join(base || ".", target.slice(0, -1)).replace(/^\.\//, "") });
+      }
+    } catch { /* tsconfig con sintaxis no estándar */ }
+  }
+  return aliases;
+}
+
+function buildEdges(nodes, fileToNode, fileSet, read, aliases = []) {
   const seen = new Set();
   const out = [];
   for (const n of nodes) {
-    const targets = scanImports(n.files, fileSet, repoDir, fileContents);
-    for (const targetFile of targets) {
+    for (const targetFile of scanImports(n.files, fileSet, read, aliases)) {
       const tgt = fileToNode.get(targetFile);
       if (!tgt || tgt === n) continue;
       const key = `${n.id}|${tgt.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
       const verb = verbFor(n, tgt);
-      out.push({
-        id: `e${out.length + 1}`,
-        source: n.id,
-        target: tgt.id,
-        verb,
-        color: VERB_COLORS[verb] || "#a78bfa",
-      });
-      if (out.length >= 40) break;
+      out.push({ id: `e${out.length + 1}`, source: n.id, target: tgt.id, verb, color: VERB_COLORS[verb] || "#a78bfa" });
+      if (out.length >= 60) return out;
     }
   }
   return out;
 }
 
-function scanImports(files, fileSet, repoDir, fileContents) {
+function scanImports(files, fileSet, read, aliases) {
   const out = new Set();
   const READABLE = /\.(tsx?|jsx?|mjs|js|vue|svelte|css|scss|sass)$/;
   for (const f of files) {
     if (!READABLE.test(f)) continue;
-    let content;
-    if (repoDir) {
-      try {
-        const full = path.join(repoDir, f);
-        const stat = fs.statSync(full);
-        if (stat.size > 524288) continue;
-        content = fs.readFileSync(full, "utf8");
-      } catch {
-        continue;
-      }
-    } else if (fileContents) {
-      content = fileContents[f];
-      if (!content) continue;
-    } else {
-      continue;
-    }
-    const re = /(?:import\s+(?:[^'"]*?\s+from\s+)?|require\(\s*)['"]([^'"]+)['"]/g;
+    const content = read(f, 524_288);
+    if (!content) continue;
+    const re = /(?:import\s+(?:[^'"]*?\s+from\s+)?|require\(\s*|@import\s+(?:url\()?)['"]([^'"]+)['"]/g;
     let m;
     while ((m = re.exec(content))) {
-      const resolved = resolveImport(f, m[1], fileSet);
+      let spec = m[1];
+      const alias = aliases.find((a) => spec.startsWith(a.prefix));
+      if (alias) spec = `/${alias.to}/${spec.slice(alias.prefix.length)}`.replace(/\/+/g, "/");
+      const resolved = resolveImport(f, spec, fileSet);
       if (resolved) out.add(resolved);
     }
   }
@@ -1136,9 +1376,10 @@ function scanImports(files, fileSet, repoDir, fileContents) {
 }
 
 function resolveImport(fromFile, spec, fileSet) {
-  if (!spec.startsWith(".")) return null;
-  const dir = path.posix.dirname(fromFile);
-  const base = path.posix.normalize(path.posix.join(dir, spec));
+  let base;
+  if (spec.startsWith("/")) base = path.posix.normalize(spec.slice(1)); // alias ya resuelto desde la raíz
+  else if (spec.startsWith(".")) base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec));
+  else return null;
   const EXTS = ["", ".tsx", ".ts", ".jsx", ".js", ".mjs", ".vue", ".svelte", ".css", ".scss", ".sass", ".json"];
   for (const ext of EXTS) {
     if (fileSet.has(base + ext)) return base + ext;
@@ -1154,7 +1395,8 @@ function verbFor(src, tgt) {
   if (src.layer === "stories" && tgt.layer === "components") return "defines";
   if (tgt.layer === "tokens") return "uses";
   if (src.layer === "components" && tgt.layer === "components") return "imports";
-  if (src.layer === "scripts") return "reads";
-  if (src.layer === "rules") return "orchestrates";
+  if (src.layer === "quality") return "checks";
+  if (src.layer === "context") return "orchestrates";
+  if (src.layer === "docs") return "documents";
   return "imports";
 }

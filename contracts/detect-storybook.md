@@ -244,3 +244,13 @@ STORY FILES ≠ DEPLOYED STORYBOOK
 LOCAL CONFIG ≠ PUBLISHED STORYBOOK
 PUBLIC URL = the only evidence that counts for display
 ```
+
+---
+
+# Reglas de producto (Code Repo)
+
+Regla que vivía en AGENTS.md (antes 26):
+
+- **Storybook no es un framework de interfaz.** Es una herramienta de desarrollo y documentación: nunca aparece en "Otros/Frameworks" de la guía.
+- Solo se muestra su enlace dedicado si se encuentra la URL oficial de despliegue del propio repositorio (Chromatic, GitHub Pages, dominio propio).
+- Nunca se enlaza a la web genérica `storybook.js.org`.

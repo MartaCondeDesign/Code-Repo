@@ -1136,3 +1136,13 @@ Solo entonces:
 ```text
 COUNT AS COMPONENT
 ```
+
+---
+
+# Reglas de producto (Code Repo)
+
+Reglas que vivían en AGENTS.md (antes 12 y 24):
+
+- **Dos contratos, en orden.** Primero este (¿cuántos componentes oficiales hay?), priorizando barrel files, registries y `exports` de `package.json`; después [`detect-components.md`](detect-components.md) (¿dónde está construido cada uno?). El número de la card siempre sale del inventario, no del recuento de archivos.
+- **Monorepos.** En un workspace se usan primero los barrel files del paquete elegido como design system (ver [ADR-0004](../docs/adr/0004-deteccion-por-orden-de-lectura.md)).
+- **Cualquier tecnología.** Las estadísticas de componentes, páginas y layouts incluyen extensiones generales y plantillas backend (`.rb`, `.erb`, `.haml`, `.html`, `.php`, `.py`, `.go`).

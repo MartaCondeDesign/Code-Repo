@@ -1,4 +1,5 @@
-import { subFor } from "./map-data.js";
+import { CANVAS } from "@/lib/tokens.js";
+import { subFor } from "@/lib/map-data.js";
 
 const LANE_TOP_PAD = 36;
 const LANE_GAP = 54;
@@ -8,7 +9,7 @@ const CHIP_X0 = 340;
 const COLS = 4;
 const COL_WIDTH = 250;
 const COL_GAP = 24;
-const ROW_GAP = 96;
+const ROW_GAP = CANVAS.rowGap;
 
 export function buildLayout(data, lang) {
   const LAYER_ORDER = data.layers.map((l) => l.id);
