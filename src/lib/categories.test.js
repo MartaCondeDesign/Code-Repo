@@ -13,7 +13,7 @@ describe("cards de métricas", () => {
         node("colors", "tokens", "token"),
         node("icons", "icons", "asset", ["icons", "icons/a.svg"]),
         node("ci", "quality", "quality", [".github/workflows/ci.yml"]),
-        node("readme", "rules", "doc"),
+        node("readme", "context", "doc"),
       ],
     };
     const counts = Object.fromEntries(countCategories(data).map((c) => [c.id, c.count]));

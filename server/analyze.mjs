@@ -24,16 +24,18 @@ const TOP_LEVEL_BASENAMES = new Set([
 ]);
 
 const LAYER_DEFS = [
-  { id: "rules", label: "Rules & Docs", color: "#a78bfa" },
+  { id: "context", label: "Context", color: "#64748b" },
   { id: "tokens", label: "Tokens", color: "#fbbf24" },
   { id: "icons", label: "Assets", color: "#60a5fa" },
   { id: "components", label: "Components", color: "#34d399" },
   { id: "stories", label: "Stories", color: "#38bdf8" },
+  { id: "docs", label: "Docs", color: "#a78bfa" },
   { id: "quality", label: "Quality & Governance", color: "#f472b6" },
 ];
 
 const LAYER_SUB = {
-  rules: ["Docs, reglas y skills de IA", "Docs, AI rules & skills"],
+  context: ["Instrucciones y contexto: README, reglas de IA, ADR y skills", "Instructions and context: README, AI rules, ADRs and skills"],
+  docs: ["Documentación del sistema y lo que se publica", "System documentation and what gets published"],
   tokens: ["Valores y definiciones del sistema", "System values and definitions"],
   icons: ["Assets vectoriales y recursos visuales", "Vector assets and visual resources"],
   components: ["Código fuente del design system", "Design system source code"],
@@ -49,6 +51,7 @@ const VERB_COLORS = {
   writes: "#f472b6",
   orchestrates: "#fb7185",
   checks: "#f472b6",
+  documents: "#a78bfa",
 };
 
 const VERB_DEFS_ES = {
@@ -59,6 +62,7 @@ const VERB_DEFS_ES = {
   writes: "El script escribe o sincroniza artefactos.",
   orchestrates: "El documento o regla orquesta cómo se construye el sistema.",
   checks: "Un test, lint o check comprueba esta parte del sistema.",
+  documents: "La documentación explica cómo usar esta parte del sistema.",
 };
 
 const VERB_DEFS_EN = {
@@ -69,6 +73,7 @@ const VERB_DEFS_EN = {
   writes: "The script writes or syncs artifacts.",
   orchestrates: "The document or rule orchestrates how the system is built.",
   checks: "A test, lint or check verifies this part of the system.",
+  documents: "The documentation explains how to use this part of the system.",
 };
 
 const SOURCE_EXT = /\.(tsx?|jsx?|mjs|vue|svelte)$/;
@@ -281,10 +286,10 @@ function runAnalysis({ files, fileContents, read, readmeContent, aiRulesContent,
   const docs = collectDocs(files);
   const skills = collectSkills(files);
 
-  const isRuleFile = (f) => /^(agents?|claude)\.md$/i.test(path.basename(f));
   const comp = capList(components);
   const tok = capList(tokens);
-  const doc = capList(docs.filter((f) => !isRuleFile(f)));
+  const adrs = docs.filter(isAdrFile);
+  const doc = capList(docs.filter((f) => !isRuleFile(f) && !isAdrFile(f)));
 
   const iconAnalysis = detectIcons(files, fileContents, readmeContent, aiRulesContent, workspace);
 
@@ -294,6 +299,7 @@ function runAnalysis({ files, fileContents, read, readmeContent, aiRulesContent,
   for (const s of skills) raw.push(skillNode(s));
   const ruleFiles = files.filter(isRuleFile);
   if (ruleFiles.length > 0) raw.push(ruleNode(ruleFiles));
+  if (adrs.length > 0) raw.push(adrNode(adrs));
   for (const d of doc.shown) raw.push(docNode(d));
   for (const t of tok.shown) raw.push(tokenNode(t));
   for (const [dir, svgFiles] of assetFolders.shown) raw.push(assetFolderNode(dir, svgFiles));
@@ -338,7 +344,7 @@ function runAnalysis({ files, fileContents, read, readmeContent, aiRulesContent,
     componentsCapped: comp.capped,
     tokenTotal: tok.total,
     tokensCapped: tok.capped,
-    docTotal: doc.total,
+    docTotal: doc.total + (adrs.length > 0 ? 1 : 0),
     docsCapped: doc.capped,
     iconAnalysis,
     assetTotal: assetFolders.total,
@@ -1062,6 +1068,27 @@ function collectDocs(files) {
   }).sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b));
 }
 
+/* Contexto: lo que una persona o un agente lee antes de tocar el sistema. */
+const AI_RULE_FILE = /(^|\/)(agents?|claude|gemini|codex|ai_rules)\.md$|(^|\/)\.(cursorrules|windsurfrules|clinerules)$|(^|\/)\.github\/copilot-instructions\.md$|(^|\/)\.cursor\/rules\/[^/]+\.mdc$/i;
+const ADR_DIR = /(^|\/)(adrs?|decisions|architecture-decisions)\//i;
+const CONTEXT_DOC = /^(readme|contributing|conventions|guidelines?|principles|rules|glossary|glosario|prop-map|naming|accessibility|accesibilidad|a11y|audit|auditoria|auditoría)\.mdx?$/i;
+
+export function isRuleFile(f) {
+  return AI_RULE_FILE.test(f) && !/(^|\/)(node_modules|dist|build)\//.test(f);
+}
+
+export function isAdrFile(f) {
+  return ADR_DIR.test(f) && /\.mdx?$/i.test(f) && !/(^|\/)(readme|index|template)\.mdx?$/i.test(f);
+}
+
+/** README raíz y documentos de reglas (prop-map, accesibilidad, auditoría…) van a Contexto; el resto, a Docs. */
+export function isContextDoc(f) {
+  const base = path.basename(f);
+  if (!f.includes("/") && /^readme\.mdx?$/i.test(base)) return true;
+  if (/^readme\.mdx?$/i.test(base)) return false;
+  return CONTEXT_DOC.test(base);
+}
+
 function collectSkills(files) {
   return files.filter((f) => /\.claude\/skills\/[^/]+\/SKILL\.md$/.test(f)).sort();
 }
@@ -1083,7 +1110,7 @@ function skillNode(file) {
   const dir = path.posix.dirname(file).split("/");
   const name = dir[dir.length - 1];
   return {
-    layer: "rules",
+    layer: "context",
     title: name,
     sub: ".claude/skills",
     tag: "skill",
@@ -1096,9 +1123,10 @@ function skillNode(file) {
 }
 
 function ruleNode(matchingFiles) {
-  const titles = matchingFiles.map(f => baseName(f).toUpperCase()).join(" & ");
+  // Un título por tipo de archivo (AGENTS, CLAUDE, .CURSORRULES…), aunque haya uno por paquete.
+  const titles = [...new Set(matchingFiles.map((f) => (baseName(f) || path.basename(f)).toUpperCase()))].join(" & ");
   return {
-    layer: "rules",
+    layer: "context",
     title: titles,
     sub: "rules · source of truth",
     tag: "rule",
@@ -1110,9 +1138,26 @@ function ruleNode(matchingFiles) {
   };
 }
 
-function docNode(file) {
+function adrNode(files) {
+  const dir = dirName(files[0]);
+  const n = files.length;
   return {
-    layer: "rules",
+    layer: "context",
+    title: "ADR",
+    sub: [`${dir} · ${n} ${n === 1 ? "decisión" : "decisiones"}`, `${dir} · ${n} ${n === 1 ? "decision" : "decisions"}`],
+    tag: "doc",
+    files,
+    what: "Registro de decisiones de arquitectura y producto: qué se decidió, por qué y qué se descartó.",
+    what_en: "Architecture and product decision records: what was decided, why and what was ruled out.",
+    does: "Da el porqué de las reglas: cualquier persona o agente lo consulta antes de cambiar algo de fondo.",
+    does_en: "Gives the reason behind the rules: anyone, person or agent, checks it before changing anything fundamental.",
+  };
+}
+
+function docNode(file) {
+  const context = isContextDoc(file);
+  return {
+    layer: context ? "context" : "docs",
     title: baseName(file),
     sub: dirName(file),
     tag: "doc",
@@ -1351,6 +1396,7 @@ function verbFor(src, tgt) {
   if (tgt.layer === "tokens") return "uses";
   if (src.layer === "components" && tgt.layer === "components") return "imports";
   if (src.layer === "quality") return "checks";
-  if (src.layer === "rules") return "orchestrates";
+  if (src.layer === "context") return "orchestrates";
+  if (src.layer === "docs") return "documents";
   return "imports";
 }

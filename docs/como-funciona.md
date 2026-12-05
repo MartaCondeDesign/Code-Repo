@@ -54,10 +54,11 @@ Cada archivo se compara con los contratos de `contracts/`. Un archivo puede acab
 
 | Bloque | Qué entra | Ejemplos | Contrato | Card en la guía |
 |---|---|---|---|---|
+| **Contexto** | Lo que una persona o un agente lee antes de tocar el sistema | `README.md` raíz, `AGENTS.md` + `CLAUDE.md` + `.cursorrules`… (fusionados en una sola tarjeta), `docs/adr/` (una tarjeta con todas las decisiones), `docs/prop-map.md`, `docs/accesibilidad.md`, `CONTRIBUTING.md`, skills de `.claude/skills/` | [`project-guide-information.md`](../contracts/project-guide-information.md) | Documentación |
 | **Tokens** | Decisiones de diseño guardadas como datos: color, tipografía, espaciado, radios, sombras, movimiento | `tokens.json`, `*.tokens.json`, `colors.ts`, carpetas `tokens/`, `tokens.css`, `styles.css`, `globals.css`, un CSS con 5 o más variables en `:root`, `tailwind.config.js` | [`detect-tokens.md`](../contracts/detect-tokens.md) | Tokens |
 | **Assets** | Todos los SVG e imágenes del repositorio, agrupados por carpeta: iconos, logos, ilustraciones, fotos | `icons/`, `assets/`, `public/logo.svg`, `images/hero.png` | [`detect-assets.md`](../contracts/detect-assets.md) | Assets |
 | **Componentes** | Los componentes oficiales de la librería | Lo que exporta el barrel file (`index.ts`) del paquete del design system; si no hay, las carpetas `components/`, `ui/`, `atoms/`… | [`detect-component-inventory.md`](../contracts/detect-component-inventory.md), [`detect-components.md`](../contracts/detect-components.md) | Componentes |
-| **Reglas y documentación** | Lo que explica cómo usar y construir el sistema | `README.md`, `docs/`, `AGENTS.md` + `CLAUDE.md` (fusionados en una sola tarjeta), skills de `.claude/skills/` | [`project-guide-information.md`](../contracts/project-guide-information.md) | Documentación |
+| **Docs** | La documentación del sistema y lo que se publica | `docs/site/componentes/button.md`, `docs/tokens.md`, READMEs de paquetes y carpetas | [`project-guide-information.md`](../contracts/project-guide-information.md) | Documentación |
 | **Stories** | Variantes y props documentadas de cada componente | `Button.stories.tsx` | [`detect-storybook.md`](../contracts/detect-storybook.md) | — |
 | **Calidad y gobernanza** | Cómo se mantiene el sistema, agrupado en hasta 7 tarjetas: CI checks, Evals, Visual & a11y checks, Governance, Lints, Tests y DS automations | `.github/workflows/`, `evals/`, `chromatic.config.json`, `CODEOWNERS`, `.changeset/`, `eslint.config.js`, `.stylelintrc`, `*.test.tsx`, `style-dictionary.config.js`, `*.figma.tsx` | [`detect-quality.md`](../contracts/detect-quality.md) | Calidad y gobernanza |
 
@@ -97,7 +98,8 @@ Code Repo lee los `import` de cada archivo (también `@import` de CSS y los alia
 | **imports** | Un componente importa otro componente |
 | **defines** | Las stories definen las variantes y props de un componente |
 | **checks** | Un test, lint o check comprueba esa parte del sistema |
-| **orchestrates** | Un documento o regla orquesta cómo se construye el sistema |
+| **orchestrates** | Una pieza de Contexto (reglas, ADR, skills) orquesta cómo se construye el sistema |
+| **documents** | La documentación explica cómo usar esa parte del sistema |
 
 Se dibujan como máximo 60 conexiones, para que el mapa siga siendo legible.
 

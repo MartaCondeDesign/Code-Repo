@@ -76,7 +76,7 @@ El nodo tiene:
 Los assets **siempre** aparecen en su propio frame `layer: "icons"` (etiqueta "Assets").
 
 ```
-┌─ Rules & Docs ───────────────┐
+┌─ Context ────────────────────┐
 │ ...                          │
 └──────────────────────────────┘
 ┌─ Tokens ─────────────────────┐

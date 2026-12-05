@@ -67,6 +67,22 @@ describe("analizador", () => {
     for (const f of ["package.json", "tsconfig.json", "vite.config.js"]) expect(layerOf(r, f)).toBeUndefined();
   });
 
+  it("Contexto: README raíz, reglas de IA, ADR agrupados y documentos de reglas; el resto va a Docs", () => {
+    const files = [
+      "README.md", "AGENTS.md", "packages/ui/AGENTS.md", ".cursorrules",
+      "docs/adr/001-alcance.md", "docs/adr/002-tokens.md", "docs/adr/README.md",
+      "docs/prop-map.md", "docs/accesibilidad.md", "docs/site/componentes/button.md", "docs/tokens.md",
+    ];
+    const r = analyze(files);
+    for (const f of ["README.md", "AGENTS.md", ".cursorrules", "docs/adr/001-alcance.md", "docs/prop-map.md", "docs/accesibilidad.md"]) {
+      expect(layerOf(r, f), f).toBe("context");
+    }
+    for (const f of ["docs/site/componentes/button.md", "docs/tokens.md", "docs/adr/README.md"]) expect(layerOf(r, f), f).toBe("docs");
+    expect(byTitle(r, "ADR").files).toEqual(["docs/adr/001-alcance.md", "docs/adr/002-tokens.md"]);
+    expect(r.nodes.find((n) => n.tag === "rule").title).toBe("AGENTS & .CURSORRULES");
+    expect(r.layers.map((l) => l.label)).toEqual(["Context", "Docs"]);
+  });
+
   it("fusiona AGENTS.md y CLAUDE.md en una sola tarjeta de reglas", () => {
     const r = analyze(["AGENTS.md", "CLAUDE.md"]);
     const rules = r.nodes.filter((n) => n.tag === "rule");
